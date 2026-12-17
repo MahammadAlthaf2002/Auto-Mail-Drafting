@@ -8,10 +8,215 @@ const inboxTaskSyncService = require('./inboxTaskSyncService');
  * attachment recognition, and smart recipient matching from the company directory.
  */
 class AIService {
+  splitSpokenList(rawSegment) {
+    if (!rawSegment) return [];
+    let text = String(rawSegment)
+      .replace(/\r\n/g, '\n')
+      .replace(/\b(?:and\s+also|and\s+then|after\s+that|secondly|thirdly|finally|next\s+one)\b/gi, '|')
+      .replace(/;\s*/g, '|')
+      .replace(/\n+/g, '|');
+
+    text = text.replace(/\.(?=\s|$)/g, '|');
+    text = text.replace(/,\s*(?:and\s+)?/gi, '|');
+
+    const roughParts = text.split('|').map(p => p.trim()).filter(Boolean);
+    const refinedParts = [];
+
+    for (const part of roughParts) {
+      let clean = part
+        .replace(/^(?:so\s+|okay\s+|well\s+|basically\s+|actually\s+|today\s+)/i, '')
+        .replace(/^(?:under\s+(?:this\s+)?(?:planned|completed|pending|next\s*day)\s*(?:tasks?)?\s*[:,-]?\s*)/i, '')
+        .replace(/^(?:in\s+nexora(?:\s+project)?\s*[:,-]?\s*)/i, '')
+        .replace(/^(?:i\s+(?:have\s+done|have\s+worked\s+on|have\s+completed|have\s+planned|have|had|did|worked\s+on|completed|finished|planned|was\s+working\s+on|will\s+work\s+on|will\s+do|am\s+going\s+to)\s+)/i, '')
+        .replace(/^(?:we\s+(?:have|had|did|worked\s+on|completed|planned)\s+)/i, '')
+        .replace(/^(?:my\s+(?:planned|completed|pending)\s*tasks?\s*(?:is|are|was|were)\s+)/i, '')
+        .replace(/^(?:that\s+i\s+(?:did|completed|worked\s+on)\s+)/i, '')
+        .replace(/^(?:is|are|was|were)\s+/i, '')
+        .replace(/^[\d+.)\-•*\s]+/, '')
+        .trim();
+
+      if (!clean) continue;
+      const low = clean.toLowerCase();
+      if (/^(?:none|nothing|no|nil|na|n\/a|no\s+blockers?|no\s+challenges?|no\s+pending(?:\s+tasks?)?|nothing\s+pending|nothing\s+else)$/.test(low)) {
+        continue;
+      }
+
+      const andMatch = clean.match(/^(.{12,}?)\s+and\s+(.{12,})$/i);
+      if (andMatch && !/\b(?:ui\s+and\s+ux|html\s+and\s+css|get\s+and\s+post|mobile\s+and\s+desktop|search\s+and\s+filter)\b/i.test(clean)) {
+        refinedParts.push(andMatch[1].trim(), andMatch[2].trim());
+      } else {
+        refinedParts.push(clean);
+      }
+    }
+
+    return refinedParts
+      .map(item => item.charAt(0).toUpperCase() + item.slice(1))
+      .filter((item, idx, arr) => item.length > 2 && arr.indexOf(item) === idx);
+  }
+
+  buildNexoraModulesAndTasks(items = [], mode = 'planned') {
+    const list = items.filter(Boolean);
+    if (list.length === 0) return { topics: [], tasks: [] };
+
+    const normalizeVerb = (str, targetMode) => {
+      const bare = str
+        .replace(/^(?:completed|finished|implemented|built|created|developed|integrated|fixed|tested|designed|worked\s+on|reviewed|planned\s+to)\s+/i, '')
+        .trim();
+      const lowBare = bare.charAt(0).toLowerCase() + bare.slice(1);
+      if (targetMode === 'planned') {
+        if (/^(?:develop|build|create|implement|integrate|design|fix|test|setup|configure|update|optimize|review|work)\b/i.test(str)) {
+          return str.charAt(0).toUpperCase() + str.slice(1);
+        }
+        return `Work on and implement ${lowBare}`;
+      }
+      if (/^(?:completed|finished|implemented|built|created|developed|integrated|fixed|tested|designed|verified|deployed|updated|resolved)\b/i.test(str)) {
+        return str.charAt(0).toUpperCase() + str.slice(1);
+      }
+      return `Completed and verified ${lowBare}`;
+    };
+
+    const toModuleTopic = (str, targetMode) => {
+      const bare = str
+        .replace(/^(?:completed|finished|implemented|built|created|developed|integrated|fixed|tested|designed|worked\s+on|work\s+on\s+and\s+implement|reviewed|planned\s+to)\s+/i, '')
+        .trim();
+      const cleanTopic = bare.charAt(0).toUpperCase() + bare.slice(1);
+      if (targetMode === 'planned') {
+        return cleanTopic.toLowerCase().includes('nexora') ? cleanTopic : `Nexora – ${cleanTopic}`;
+      }
+      return `Executed ${cleanTopic.charAt(0).toLowerCase() + cleanTopic.slice(1)} in Nexora`;
+    };
+
+    return {
+      topics: list.map(item => toModuleTopic(item, mode)),
+      tasks: list.map(item => normalizeVerb(item, mode))
+    };
+  }
+
+  parseSpokenEODUpdate(spokenText, existingSchedule = null) {
+    const raw = (spokenText || '').trim();
+    const now = new Date();
+    const dayNames = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+    const dow = now.getDay() || 1;
+    const brand = 'Nexora';
+
+    if (existingSchedule) {
+      const isAddPlanned = /^(?:add|append|include)\s+(?:to\s+)?planned(?:\s+tasks?)?[:\s\-]+(.+)$/i.exec(raw);
+      const isAddCompleted = /^(?:add|append|include)\s+(?:to\s+)?completed(?:\s+tasks?)?[:\s\-]+(.+)$/i.exec(raw);
+      const isSetPending = /^(?:add|update|set)\s+(?:to\s+)?pending(?:\s+tasks?)?[:\s\-]+(.+)$/i.exec(raw);
+      const isSetNextDay = /^(?:add|update|set)\s+(?:to\s+)?(?:next\s+day|tomorrow)(?:\s+plan|\s+tasks?)?[:\s\-]+(.+)$/i.exec(raw);
+      const isSetChallenge = /^(?:add|update|set)\s+(?:to\s+)?(?:challenge|challenges|blocker|blockers)[:\s\-]+(.+)$/i.exec(raw);
+      const isSetTech = /^(?:set|change|update)\s+technology(?:\s+to)?[:\s\-]+(.+)$/i.exec(raw);
+
+      if (isAddPlanned || isAddCompleted || isSetPending || isSetNextDay || isSetChallenge || isSetTech) {
+        const updated = JSON.parse(JSON.stringify(existingSchedule));
+        updated.topicCategory = brand;
+        updated.nextDayTopicCategory = brand;
+        if (isSetTech) updated.technology = isSetTech[1].trim();
+        if (isAddPlanned) {
+          const built = this.buildNexoraModulesAndTasks(this.splitSpokenList(isAddPlanned[1]), 'planned');
+          updated.plannedToday.topics = [...(updated.plannedToday.topics || []), ...built.topics];
+          updated.plannedToday.tasks = [...(updated.plannedToday.tasks || []), ...built.tasks];
+          updated.plannedToday.react = updated.plannedToday.topics;
+        }
+        if (isAddCompleted) {
+          const built = this.buildNexoraModulesAndTasks(this.splitSpokenList(isAddCompleted[1]), 'completed');
+          updated.completedToday.topics = [...(updated.completedToday.topics || []), ...built.topics];
+          updated.completedToday.tasks = [...(updated.completedToday.tasks || []), ...built.tasks];
+          updated.completedToday.react = updated.completedToday.topics;
+        }
+        if (isSetPending) {
+          const items = this.splitSpokenList(isSetPending[1]);
+          updated.pending = items.length > 0 ? items : 'N/A';
+        }
+        if (isSetNextDay) {
+          const items = this.splitSpokenList(isSetNextDay[1]);
+          if (items.length === 0) {
+            updated.plannedNextDay = { isNA: true, topicCategory: brand, topics: [], tasks: [], react: [] };
+          } else {
+            const built = this.buildNexoraModulesAndTasks(items, 'planned');
+            updated.plannedNextDay = { isNA: false, nextDayName: dayNames[(dow + 1) % 7], topicCategory: brand, topics: built.topics, tasks: built.tasks, react: built.topics };
+          }
+        }
+        if (isSetChallenge) {
+          const items = this.splitSpokenList(isSetChallenge[1]);
+          updated.challenges = items.length > 0 ? items : 'N/A';
+        }
+        return updated;
+      }
+    }
+
+    const markerRegex = /\b(planned\s+tasks?\s*(?:for\s+)?(?:next\s+day|tomorrow)|next\s+day(?:\s+planned)?(?:\s+tasks?|\s+plan)?|tomorrow(?:'s)?(?:\s+planned)?(?:\s+tasks?|\s+plan)?(?:\s+i\s+will(?:\s+work\s+on)?)?|for\s+tomorrow|under\s+(?:this\s+)?planned\s+tasks?|planned\s+tasks?(?:\s+for\s+today|\s+today)?|today(?:'s)?\s+plan|under\s+(?:this\s+)?completed\s+tasks?|completed\s+tasks?(?:\s+for\s+today|\s+today)?|what\s+i\s+(?:did|completed)|today\s+i\s+(?:completed|finished|did)|pending\s+tasks?|pending\s+work|remaining\s+tasks?|challenges?(?:\s*(?:or|\/)\s*blockers?)?|blockers?(?:\s+if\s+any)?|issues?\s+faced)\b\s*[:,\-]?\s*/gi;
+    const markers = [];
+    let m;
+    while ((m = markerRegex.exec(raw)) !== null) {
+      const label = m[1].toLowerCase();
+      let section = 'completed';
+      if (label.includes('next day') || label.includes('tomorrow')) section = 'nextDay';
+      else if (label.includes('planned') || label.includes('plan')) section = 'planned';
+      else if (label.includes('pending') || label.includes('remaining')) section = 'pending';
+      else if (label.includes('challenge') || label.includes('blocker') || label.includes('issue')) section = 'challenges';
+      markers.push({ section, start: m.index, contentStart: m.index + m[0].length });
+    }
+
+    const buckets = { planned: '', completed: '', pending: '', nextDay: '', challenges: '' };
+    if (markers.length > 0) {
+      const preamble = raw.substring(0, markers[0].start).trim();
+      if (preamble && preamble.length > 12 && !/^(?:hi|hello|today\s+i\s+worked\s+on\s+nexora(?:\s+project)?\.?)$/i.test(preamble)) {
+        buckets.completed += (buckets.completed ? '. ' : '') + preamble;
+      }
+      for (let i = 0; i < markers.length; i++) {
+        const curr = markers[i];
+        const nextStart = i + 1 < markers.length ? markers[i + 1].start : raw.length;
+        const chunk = raw.substring(curr.contentStart, nextStart).trim();
+        if (chunk) buckets[curr.section] += (buckets[curr.section] ? '\n' : '') + chunk;
+      }
+    } else {
+      const sentences = raw.split(/(?<=[.!?])\s+|\n+/).map(s => s.trim()).filter(Boolean);
+      for (const s of sentences) {
+        const low = s.toLowerCase();
+        if (/\b(?:tomorrow|next\s+day|will\s+work\s+on)\b/.test(low)) buckets.nextDay += (buckets.nextDay ? '. ' : '') + s;
+        else if (/\b(?:pending|remaining|left\s+to\s+do|not\s+yet)\b/.test(low)) buckets.pending += (buckets.pending ? '. ' : '') + s;
+        else if (/\b(?:blocker|challenge|stuck|waiting\s+for|issue\s+with)\b/.test(low)) buckets.challenges += (buckets.challenges ? '. ' : '') + s;
+        else if (/\b(?:planned|assigned|supposed\s+to)\b/.test(low)) buckets.planned += (buckets.planned ? '. ' : '') + s;
+        else buckets.completed += (buckets.completed ? '. ' : '') + s;
+      }
+    }
+
+    let plannedItems = this.splitSpokenList(buckets.planned);
+    let completedItems = this.splitSpokenList(buckets.completed);
+    const pendingItems = this.splitSpokenList(buckets.pending);
+    const nextDayItems = this.splitSpokenList(buckets.nextDay);
+    const challengeItems = this.splitSpokenList(buckets.challenges);
+
+    if (plannedItems.length === 0 && completedItems.length > 0) plannedItems = [...completedItems];
+    if (completedItems.length === 0 && plannedItems.length > 0) completedItems = [...plannedItems];
+    if (plannedItems.length === 0 && completedItems.length === 0) return null;
+
+    const plannedBuilt = this.buildNexoraModulesAndTasks(plannedItems, 'planned');
+    const completedBuilt = this.buildNexoraModulesAndTasks(completedItems, 'completed');
+    const nextDayBuilt = this.buildNexoraModulesAndTasks(nextDayItems, 'planned');
+
+    return {
+      technology: 'Web Development',
+      projectName: brand,
+      dayNumber: dow,
+      dayName: dayNames[dow] || 'Today',
+      topicCategory: brand,
+      nextDayTopicCategory: brand,
+      plannedToday: { topics: plannedBuilt.topics, tasks: plannedBuilt.tasks, react: plannedBuilt.topics },
+      completedToday: { topics: completedBuilt.topics, tasks: completedBuilt.tasks, react: completedBuilt.topics },
+      pending: pendingItems.length > 0 ? pendingItems : 'N/A',
+      plannedNextDay: nextDayItems.length === 0
+        ? { isNA: true, nextDayName: null, topicCategory: brand, topics: [], tasks: [], react: [] }
+        : { isNA: false, nextDayName: dayNames[(dow + 1) % 7], topicCategory: brand, topics: nextDayBuilt.topics, tasks: nextDayBuilt.tasks, react: nextDayBuilt.topics },
+      challenges: challengeItems.length > 0 ? challengeItems : 'N/A'
+    };
+  }
+
   /**
    * Generates a complete email draft based on a prompt and context.
    */
-  async generateEmail({ prompt, userId, tone = 'professional', attachments = [] }) {
+  async generateEmail({ prompt, userId, tone = 'professional', attachments = [], existingSchedule = null }) {
     const user = db.prepare('SELECT * FROM users WHERE id = ?').get(userId) || {
       name: 'Syed Mahammad Althaf',
       role: 'Associate software Engineer',
@@ -21,8 +226,10 @@ class AIService {
 
     const allContacts = db.prepare('SELECT * FROM contacts').all();
     const lower = (prompt || '').toLowerCase();
-    const isPastedCurriculum = (lower.includes('topics covered') || lower.includes('syllabus') || lower.includes('day 1') || lower.includes('day 2')) && (lower.includes('assigned') || lower.includes('task'));
-    
+    const isLeave = (lower.includes('leave') || lower.includes('vacation') || lower.includes('sick') || lower.includes('casual') || lower.includes('pto') || lower.includes('half day')) && !lower.includes('planned task') && !lower.includes('completed task');
+    const isPastedCurriculum = (lower.includes('topics covered') || lower.includes('syllabus') || lower.includes('day 1') || lower.includes('day 2')) && (lower.includes('assigned') || lower.includes('assignment'));
+    const isProjectOrQA = !lower.includes('planned task') && !lower.includes('completed task') && !lower.includes('nexora') && !lower.includes('eod') && (lower.includes('project recommendation') || lower.includes('proposal') || lower.includes('sprint release') || lower.includes('qa sign-off') || lower.includes('regression'));
+
     if (isPastedCurriculum) {
       try {
         inboxTaskSyncService.parseWeeklyEmailContent(prompt, 'Pasted in Main Prompt');
@@ -31,22 +238,49 @@ class AIService {
       }
     }
 
-    const isEOD = isPastedCurriculum || lower.includes('eod') || lower.includes('evening') || lower.includes('task summary') || lower.includes('daily') || lower.includes('task') || lower.includes('react');
+    const isEOD = !isLeave && !isProjectOrQA && (
+      isPastedCurriculum ||
+      lower.includes('nexora') ||
+      lower.includes('planned') ||
+      lower.includes('completed') ||
+      lower.includes('pending') ||
+      lower.includes('blocker') ||
+      lower.includes('challenge') ||
+      lower.includes('today i') ||
+      lower.includes('worked on') ||
+      lower.includes('finished') ||
+      lower.includes('built') ||
+      lower.includes('created') ||
+      lower.includes('fixed') ||
+      lower.includes('integrated') ||
+      lower.includes('eod') ||
+      lower.includes('evening') ||
+      lower.includes('task summary') ||
+      lower.includes('daily') ||
+      lower.includes('task') ||
+      lower.includes('tomorrow')
+    );
 
     // 1. Smart Recipient Matching from Directory based on Prompt Analysis
-    const suggestedRecipients = this.detectSuggestedRecipients(prompt, allContacts);
+    const suggestedRecipients = this.detectSuggestedRecipients(isEOD ? `${prompt} eod` : prompt, allContacts);
 
     // 2. Generate Context-Aware Subject Line
-    const subject = this.generateSubject(prompt, tone, user);
+    const subject = this.generateSubject(isEOD ? `${prompt} eod` : prompt, tone, user);
 
     // 3. Generate Polished Email Body & HTML Table
-    const schedule = isEOD ? inboxTaskSyncService.getTodaySchedule() : null;
+    let schedule = null;
+    if (isEOD) {
+      const parsedSpoken = !isPastedCurriculum ? this.parseSpokenEODUpdate(prompt, existingSchedule) : null;
+      schedule = parsedSpoken || inboxTaskSyncService.getTodaySchedule();
+      schedule.topicCategory = 'Nexora';
+      schedule.nextDayTopicCategory = 'Nexora';
+    }
     const body = isEOD ? inboxTaskSyncService.generateTextFormat(schedule, user) : this.generateBody(prompt, user, tone, attachments);
     const htmlBody = isEOD ? inboxTaskSyncService.generateHtmlTable(schedule) : null;
 
     // 4. Summarize AI rationale for UI feedback
     const reasoning = isEOD 
-      ? `Generated standardized Web Development Daily EOD Task Table with 5 React points and 5 Task points. Auto-addressed to Senior Leads Prasanna Gunji and Nafisa Khanam Pathan.`
+      ? `Generated standardized Nexora Daily EOD Task Table (1. Nexora & 2.Tasks) from your input. Auto-addressed to Senior Leads Prasanna Gunji and Nafisa Khanam Pathan.`
       : this.generateReasoning(prompt, suggestedRecipients, tone);
 
     return {

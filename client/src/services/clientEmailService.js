@@ -299,16 +299,94 @@ export const defaultWeeklyDays = [
   }
 ];
 
-export function detectTopicCategory(topics = [], defaultName = 'Topics Covered') {
-  const combined = (Array.isArray(topics) ? topics.join(' ') : String(topics || '')).toLowerCase();
-  if (combined.includes('javascript') || combined.includes('js ') || combined.includes('es6') || combined.includes('closure') || combined.includes('scope') || combined.includes('variable') || combined.includes('hoisting') || combined.includes('operator') || combined.includes('dom') || combined.includes('event loop') || combined.includes('callback') || combined.includes('promise')) return 'JavaScript';
-  if (combined.includes('react') || combined.includes('jsx') || combined.includes('hook') || combined.includes('redux') || combined.includes('router') || combined.includes('usestate') || combined.includes('useeffect')) return 'React';
-  if (combined.includes('node') || combined.includes('express') || combined.includes('mongodb') || combined.includes('backend')) return 'Node.js';
-  if (combined.includes('html') || combined.includes('css') || combined.includes('flexbox') || combined.includes('tailwind')) return 'HTML/CSS';
-  if (combined.includes('python') || combined.includes('django') || combined.includes('flask')) return 'Python';
-  if (combined.includes('angular')) return 'Angular';
-  if (combined.includes('vue')) return 'Vue';
-  return defaultName;
+export const PROJECT_BRAND = 'Nexora';
+
+export function resolveProjectTopicTitle(category) {
+  if (!category) return PROJECT_BRAND;
+  const low = String(category).trim().toLowerCase();
+  if (low === 'react' || low === 'react js' || low === 'reactjs' || low === 'javascript' || low === 'js' || low === 'topics covered' || low === 'general') {
+    return PROJECT_BRAND;
+  }
+  return category;
+}
+
+export function detectTopicCategory(topics = [], defaultName = PROJECT_BRAND) {
+  return PROJECT_BRAND;
+}
+
+export function getDefaultNexoraSchedule(dayNumber = null) {
+  const now = new Date();
+  const dayNames = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+  const dow = dayNumber || now.getDay() || 1;
+  const activeDayName = dayNames[dow] || 'Today';
+
+  return {
+    technology: 'Web Development',
+    projectName: PROJECT_BRAND,
+    activeDayNumber: dow,
+    activeDayName,
+    topicCategory: PROJECT_BRAND,
+    nextDayTopicCategory: PROJECT_BRAND,
+    plannedToday: {
+      topics: [
+        'Nexora frontend module architecture and component integration',
+        'Nexora API data binding and responsive UI layout',
+        'Form validation, state handling, and edge-case testing'
+      ],
+      tasks: [
+        'Develop and refine core Nexora UI screens and interactive components',
+        'Integrate backend endpoints with error handling and loading states',
+        'Verify responsive layout behavior and push daily code updates'
+      ],
+      react: [
+        'Nexora frontend module architecture and component integration',
+        'Nexora API data binding and responsive UI layout',
+        'Form validation, state handling, and edge-case testing'
+      ]
+    },
+    completedToday: {
+      topics: [
+        'Implemented core Nexora module components and state workflows',
+        'Integrated REST API endpoints and verified data rendering',
+        'Applied responsive styling and layout fixes across key views',
+        'Validated form inputs and handled edge-case states cleanly',
+        'Reviewed code structure and verified clean build output'
+      ],
+      tasks: [
+        'Built and styled active Nexora feature screens',
+        'Connected frontend components with live API responses',
+        'Fixed UI alignment and cross-viewport responsiveness issues',
+        'Tested user workflows and verified zero console errors',
+        'Committed and pushed verified Nexora project updates'
+      ],
+      react: [
+        'Implemented core Nexora module components and state workflows',
+        'Integrated REST API endpoints and verified data rendering',
+        'Applied responsive styling and layout fixes across key views',
+        'Validated form inputs and handled edge-case states cleanly',
+        'Reviewed code structure and verified clean build output'
+      ]
+    },
+    pending: 'N/A',
+    plannedNextDay: {
+      isNA: dow === 5,
+      nextDayName: dow === 5 ? null : (dayNames[dow + 1] || 'Next Day'),
+      topicCategory: PROJECT_BRAND,
+      topics: dow === 5 ? [] : [
+        'Continue Nexora feature enhancements and API integration',
+        'UI polish, end-to-end testing, and code review'
+      ],
+      tasks: dow === 5 ? [] : [
+        'Implement upcoming Nexora sprint items and edge-case fixes',
+        'Test complete workflow and prepare status verification'
+      ],
+      react: dow === 5 ? [] : [
+        'Continue Nexora feature enhancements and API integration',
+        'UI polish, end-to-end testing, and code review'
+      ]
+    },
+    challenges: 'N/A'
+  };
 }
 
 export function synthesizeClientCompletedPoints(plannedPoints = [], type = 'topics', categoryName = 'General') {
@@ -377,7 +455,7 @@ export function getClientTodaySchedule(dayNumber = 5, customDaysList = null) {
     } catch (e) {}
   }
   if (!days || !Array.isArray(days) || days.length === 0) {
-    days = defaultWeeklyDays;
+    return getDefaultNexoraSchedule(dayNumber);
   }
 
   const currentDay = days.find(d => d.dayNumber === dayNumber) || days[Math.min(dayNumber - 1, days.length - 1)] || days[0];
@@ -385,23 +463,24 @@ export function getClientTodaySchedule(dayNumber = 5, customDaysList = null) {
 
   const plannedTodayTopics = currentDay.topicsCovered || [];
   const plannedTodayTasks = currentDay.assignedTasks || [];
-  const topicCategory = currentDay.topicCategory || detectTopicCategory(plannedTodayTopics);
+  const topicCategory = resolveProjectTopicTitle(currentDay.topicCategory || detectTopicCategory(plannedTodayTopics));
 
-  const completedTodayTopics = currentDay.completedReact && currentDay.completedReact.length === 5
+  const completedTodayTopics = currentDay.completedReact && currentDay.completedReact.length > 0
     ? currentDay.completedReact
     : synthesizeClientCompletedPoints(plannedTodayTopics, 'topics', topicCategory);
 
-  const completedTodayTasks = currentDay.completedTasks && currentDay.completedTasks.length === 5
+  const completedTodayTasks = currentDay.completedTasks && currentDay.completedTasks.length > 0
     ? currentDay.completedTasks
     : synthesizeClientCompletedPoints(plannedTodayTasks, 'tasks', topicCategory);
 
   const isNextDayNA = dayNumber >= days.length || !nextDay || !nextDay.topicsCovered || nextDay.topicsCovered.length === 0;
   const nextDayTopics = nextDay ? (nextDay.topicsCovered || []) : [];
   const nextDayTasks = nextDay ? (nextDay.assignedTasks || []) : [];
-  const nextDayTopicCategory = nextDay ? (nextDay.topicCategory || detectTopicCategory(nextDayTopics) || topicCategory) : topicCategory;
+  const nextDayTopicCategory = resolveProjectTopicTitle(nextDay ? (nextDay.topicCategory || detectTopicCategory(nextDayTopics) || topicCategory) : topicCategory);
 
   return {
     technology: 'Web Development',
+    projectName: PROJECT_BRAND,
     activeDayNumber: dayNumber,
     activeDayName: currentDay.dayName || `Day ${dayNumber}`,
     topicCategory,
@@ -442,20 +521,27 @@ export function generateClientHtmlTable(data) {
     return `<ul style="margin: 4px 0 0 18px; padding: 0; list-style-type: disc;">${items.map(it => `<li style="margin-bottom: 4px;">${it}</li>`).join('')}</ul>`;
   };
 
-  const pendingDisplay = '<div style="text-align: center; font-weight: 500;">N/A</div>';
-  const challengesDisplay = '<div style="text-align: center; font-weight: 500;">N/A</div>';
+  const hasPendingList = Array.isArray(data.pending) && data.pending.length > 0;
+  const pendingDisplay = hasPendingList
+    ? formatList(data.pending)
+    : '<div style="text-align: center; font-weight: 500;">N/A</div>';
+
+  const hasChallengesList = Array.isArray(data.challenges) && data.challenges.length > 0;
+  const challengesDisplay = hasChallengesList
+    ? formatList(data.challenges)
+    : '<div style="text-align: center; font-weight: 500;">N/A</div>';
 
   const plannedTodayTopics = data.plannedToday?.topics || data.plannedToday?.react || [];
   const plannedTodayTasks = data.plannedToday?.tasks || [];
-  const topicTitle = data.topicCategory || detectTopicCategory(plannedTodayTopics) || 'Topics Covered';
+  const topicTitle = resolveProjectTopicTitle(data.topicCategory);
 
   const completedTodayTopics = data.completedToday?.topics || data.completedToday?.react || [];
   const completedTodayTasks = data.completedToday?.tasks || [];
 
-  const isNextDayNA = data.plannedNextDay?.isNA || (!data.plannedNextDay?.topics?.length && !data.plannedNextDay?.react?.length);
+  const isNextDayNA = data.plannedNextDay?.isNA || (!data.plannedNextDay?.topics?.length && !data.plannedNextDay?.tasks?.length && !data.plannedNextDay?.react?.length);
   const nextDayTopics = data.plannedNextDay?.topics || data.plannedNextDay?.react || [];
   const nextDayTasks = data.plannedNextDay?.tasks || [];
-  const nextDayTopicTitle = data.plannedNextDay?.topicCategory || detectTopicCategory(nextDayTopics) || topicTitle;
+  const nextDayTopicTitle = resolveProjectTopicTitle(data.plannedNextDay?.topicCategory || topicTitle);
 
   const nextDayDisplay = isNextDayNA
     ? '<div style="text-align: center; font-weight: 500;">N/A</div>'
@@ -497,7 +583,7 @@ export function generateClientHtmlTable(data) {
     </tr>
     <tr>
       <td style="font-weight: bold; text-align: center; border: 1.5px solid #000000; background-color: #f2f2f2; color: #000000; vertical-align: middle;">Pending Tasks</td>
-      <td style="border: 1.5px solid #000000; background-color: #ffffff; color: #000000; padding: 12px; vertical-align: middle; text-align: center;">
+      <td style="border: 1.5px solid #000000; background-color: #ffffff; color: #000000; padding: 12px; vertical-align: middle; text-align: ${hasPendingList ? 'left' : 'center'};">
         ${pendingDisplay}
       </td>
     </tr>
@@ -509,7 +595,7 @@ export function generateClientHtmlTable(data) {
     </tr>
     <tr>
       <td style="font-weight: bold; text-align: center; border: 1.5px solid #000000; background-color: #f2f2f2; color: #000000; vertical-align: middle;">Challenges / Blockers if any</td>
-      <td style="border: 1.5px solid #000000; background-color: #ffffff; color: #000000; padding: 12px; vertical-align: middle; text-align: center;">
+      <td style="border: 1.5px solid #000000; background-color: #ffffff; color: #000000; padding: 12px; vertical-align: middle; text-align: ${hasChallengesList ? 'left' : 'center'};">
         ${challengesDisplay}
       </td>
     </tr>
@@ -521,15 +607,23 @@ export function generateClientTextFormat(data) {
   const renderBullets = (arr) => Array.isArray(arr) && arr.length > 0 ? arr.map(i => `  • ${i}`).join('\n') : '  • N/A';
   const plannedTodayTopics = data.plannedToday?.topics || data.plannedToday?.react || [];
   const plannedTodayTasks = data.plannedToday?.tasks || [];
-  const topicTitle = data.topicCategory || detectTopicCategory(plannedTodayTopics) || 'Topics Covered';
+  const topicTitle = resolveProjectTopicTitle(data.topicCategory);
 
   const completedTodayTopics = data.completedToday?.topics || data.completedToday?.react || [];
   const completedTodayTasks = data.completedToday?.tasks || [];
 
-  const isNextDayNA = data.plannedNextDay?.isNA || (!data.plannedNextDay?.topics?.length && !data.plannedNextDay?.react?.length);
+  const pendingText = Array.isArray(data.pending) && data.pending.length > 0
+    ? data.pending.map(i => `  • ${i}`).join('\n')
+    : '  N/A';
+
+  const challengesText = Array.isArray(data.challenges) && data.challenges.length > 0
+    ? data.challenges.map(i => `  • ${i}`).join('\n')
+    : '  N/A';
+
+  const isNextDayNA = data.plannedNextDay?.isNA || (!data.plannedNextDay?.topics?.length && !data.plannedNextDay?.tasks?.length && !data.plannedNextDay?.react?.length);
   const nextDayTopics = data.plannedNextDay?.topics || data.plannedNextDay?.react || [];
   const nextDayTasks = data.plannedNextDay?.tasks || [];
-  const nextDayTopicTitle = data.plannedNextDay?.topicCategory || detectTopicCategory(nextDayTopics) || topicTitle;
+  const nextDayTopicTitle = resolveProjectTopicTitle(data.plannedNextDay?.topicCategory || topicTitle);
 
   const nextDayText = isNextDayNA
     ? '  N/A'
@@ -557,17 +651,304 @@ ${renderBullets(completedTodayTopics)}
 ${renderBullets(completedTodayTasks)}
 +---------------------------------------------------------------------------------------------------+
 | Pending Tasks:                                                                                    |
-  N/A
+${pendingText}
 +---------------------------------------------------------------------------------------------------+
 | Planned Tasks (Next Day):                                                                         |
 ${nextDayText}
 +---------------------------------------------------------------------------------------------------+
 | Challenges / Blockers if any:                                                                     |
-  N/A
+${challengesText}
 +---------------------------------------------------------------------------------------------------+`.trim();
 }
 
-export function generateClientDraft(promptText, tone = 'professional', activeDay = null, customDays = null) {
+function splitSpokenList(rawSegment) {
+  if (!rawSegment) return [];
+  let text = String(rawSegment)
+    .replace(/\r\n/g, '\n')
+    .replace(/\b(?:and\s+also|and\s+then|after\s+that|secondly|thirdly|finally|next\s+one)\b/gi, '|')
+    .replace(/;\s*/g, '|')
+    .replace(/\n+/g, '|');
+
+  // Split by period when not part of decimal/file extension (e.g. v2.4 or .jsx)
+  text = text.replace(/\.(?=\s|$)/g, '|');
+
+  // Split by comma + "and" or standalone commas if items look like list items
+  text = text.replace(/,\s*(?:and\s+)?/gi, '|');
+
+  // Also split long " X and Y " phrases when neither side is tiny (<2 words)
+  const roughParts = text.split('|').map(p => p.trim()).filter(Boolean);
+  const refinedParts = [];
+
+  for (const part of roughParts) {
+    // Clean conversational fillers at start of spoken clauses
+    let clean = part
+      .replace(/^(?:so\s+|okay\s+|well\s+|basically\s+|actually\s+|today\s+)/i, '')
+      .replace(/^(?:under\s+(?:this\s+)?(?:planned|completed|pending|next\s*day)\s*(?:tasks?)?\s*[:,-]?\s*)/i, '')
+      .replace(/^(?:in\s+nexora(?:\s+project)?\s*[:,-]?\s*)/i, '')
+      .replace(/^(?:i\s+(?:have\s+done|have\s+worked\s+on|have\s+completed|have\s+planned|have|had|did|worked\s+on|completed|finished|planned|was\s+working\s+on|will\s+work\s+on|will\s+do|am\s+going\s+to)\s+)/i, '')
+      .replace(/^(?:we\s+(?:have|had|did|worked\s+on|completed|planned)\s+)/i, '')
+      .replace(/^(?:my\s+(?:planned|completed|pending)\s*tasks?\s*(?:is|are|was|were)\s+)/i, '')
+      .replace(/^(?:that\s+i\s+(?:did|completed|worked\s+on)\s+)/i, '')
+      .replace(/^(?:is|are|was|were)\s+/i, '')
+      .replace(/^[\d+.)\-•*\s]+/, '')
+      .trim();
+
+    if (!clean) continue;
+    const low = clean.toLowerCase();
+    if (/^(?:none|nothing|no|nil|na|n\/a|no\s+blockers?|no\s+challenges?|no\s+pending(?:\s+tasks?)?|nothing\s+pending|nothing\s+else)$/.test(low)) {
+      continue;
+    }
+
+    // If single phrase has " and " between two substantial actions (3+ words each), split cleanly
+    const andMatch = clean.match(/^(.{12,}?)\s+and\s+(.{12,})$/i);
+    if (andMatch && !/\b(?:ui\s+and\s+ux|html\s+and\s+css|get\s+and\s+post|mobile\s+and\s+desktop|search\s+and\s+filter)\b/i.test(clean)) {
+      refinedParts.push(andMatch[1].trim(), andMatch[2].trim());
+    } else {
+      refinedParts.push(clean);
+    }
+  }
+
+  return refinedParts
+    .map(item => item.charAt(0).toUpperCase() + item.slice(1))
+    .filter((item, idx, arr) => item.length > 2 && arr.indexOf(item) === idx);
+}
+
+function buildNexoraModulesAndTasks(items = [], mode = 'planned') {
+  const list = items.filter(Boolean);
+  if (list.length === 0) return { topics: [], tasks: [] };
+
+  const normalizeVerb = (str, targetMode) => {
+    const bare = str
+      .replace(/^(?:completed|finished|implemented|built|created|developed|integrated|fixed|tested|designed|worked\s+on|reviewed|planned\s+to)\s+/i, '')
+      .trim();
+    const lowBare = bare.charAt(0).toLowerCase() + bare.slice(1);
+    if (targetMode === 'planned') {
+      if (/^(?:develop|build|create|implement|integrate|design|fix|test|setup|configure|update|optimize|review|work)\b/i.test(str)) {
+        return str.charAt(0).toUpperCase() + str.slice(1);
+      }
+      return `Work on and implement ${lowBare}`;
+    } else {
+      if (/^(?:completed|finished|implemented|built|created|developed|integrated|fixed|tested|designed|verified|deployed|updated|resolved)\b/i.test(str)) {
+        return str.charAt(0).toUpperCase() + str.slice(1);
+      }
+      return `Completed and verified ${lowBare}`;
+    }
+  };
+
+  const toModuleTopic = (str, targetMode) => {
+    const bare = str
+      .replace(/^(?:completed|finished|implemented|built|created|developed|integrated|fixed|tested|designed|worked\s+on|work\s+on\s+and\s+implement|reviewed|planned\s+to)\s+/i, '')
+      .trim();
+    const cleanTopic = bare.charAt(0).toUpperCase() + bare.slice(1);
+    if (targetMode === 'planned') {
+      return cleanTopic.toLowerCase().includes('nexora') ? cleanTopic : `Nexora – ${cleanTopic}`;
+    }
+    return `Executed ${cleanTopic.charAt(0).toLowerCase() + cleanTopic.slice(1)} in Nexora`;
+  };
+
+  const topics = list.map(item => toModuleTopic(item, mode));
+  const tasks = list.map(item => normalizeVerb(item, mode));
+
+  return { topics, tasks };
+}
+
+export function parseSpokenEODUpdate(spokenText, existingSchedule = null) {
+  const raw = (spokenText || '').trim();
+  const lower = raw.toLowerCase();
+  const now = new Date();
+  const dayNames = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+  const dow = now.getDay() || 1;
+
+  // Incremental voice/chat command check when existingSchedule is already active
+  if (existingSchedule) {
+    const isAddPlanned = /^(?:add|append|include)\s+(?:to\s+)?planned(?:\s+tasks?)?[:\s\-]+(.+)$/i.exec(raw);
+    const isAddCompleted = /^(?:add|append|include)\s+(?:to\s+)?completed(?:\s+tasks?)?[:\s\-]+(.+)$/i.exec(raw);
+    const isSetPending = /^(?:add|update|set)\s+(?:to\s+)?pending(?:\s+tasks?)?[:\s\-]+(.+)$/i.exec(raw);
+    const isSetNextDay = /^(?:add|update|set)\s+(?:to\s+)?(?:next\s+day|tomorrow)(?:\s+plan|\s+tasks?)?[:\s\-]+(.+)$/i.exec(raw);
+    const isSetChallenge = /^(?:add|update|set)\s+(?:to\s+)?(?:challenge|challenges|blocker|blockers)[:\s\-]+(.+)$/i.exec(raw);
+    const isSetTech = /^(?:set|change|update)\s+technology(?:\s+to)?[:\s\-]+(.+)$/i.exec(raw);
+
+    if (isAddPlanned || isAddCompleted || isSetPending || isSetNextDay || isSetChallenge || isSetTech) {
+      const updated = JSON.parse(JSON.stringify(existingSchedule));
+      updated.topicCategory = PROJECT_BRAND;
+      updated.nextDayTopicCategory = PROJECT_BRAND;
+
+      if (isSetTech) {
+        updated.technology = isSetTech[1].trim();
+      }
+      if (isAddPlanned) {
+        const items = splitSpokenList(isAddPlanned[1]);
+        const built = buildNexoraModulesAndTasks(items, 'planned');
+        updated.plannedToday.topics = [...(updated.plannedToday.topics || []), ...built.topics];
+        updated.plannedToday.tasks = [...(updated.plannedToday.tasks || []), ...built.tasks];
+        updated.plannedToday.react = updated.plannedToday.topics;
+      }
+      if (isAddCompleted) {
+        const items = splitSpokenList(isAddCompleted[1]);
+        const built = buildNexoraModulesAndTasks(items, 'completed');
+        updated.completedToday.topics = [...(updated.completedToday.topics || []), ...built.topics];
+        updated.completedToday.tasks = [...(updated.completedToday.tasks || []), ...built.tasks];
+        updated.completedToday.react = updated.completedToday.topics;
+      }
+      if (isSetPending) {
+        const items = splitSpokenList(isSetPending[1]);
+        updated.pending = items.length > 0 ? items : 'N/A';
+      }
+      if (isSetNextDay) {
+        const items = splitSpokenList(isSetNextDay[1]);
+        if (items.length === 0) {
+          updated.plannedNextDay = { isNA: true, topicCategory: PROJECT_BRAND, topics: [], tasks: [], react: [] };
+        } else {
+          const built = buildNexoraModulesAndTasks(items, 'planned');
+          updated.plannedNextDay = {
+            isNA: false,
+            nextDayName: dayNames[(dow + 1) % 7],
+            topicCategory: PROJECT_BRAND,
+            topics: built.topics,
+            tasks: built.tasks,
+            react: built.topics
+          };
+        }
+      }
+      if (isSetChallenge) {
+        const items = splitSpokenList(isSetChallenge[1]);
+        updated.challenges = items.length > 0 ? items : 'N/A';
+      }
+      return updated;
+    }
+  }
+
+  // Full spoken/written extraction via section markers
+  // Order matters: match Next Day BEFORE generic Planned Tasks
+  const markerRegex = /\b(planned\s+tasks?\s*(?:for\s+)?(?:next\s+day|tomorrow)|next\s+day(?:\s+planned)?(?:\s+tasks?|\s+plan)?|tomorrow(?:'s)?(?:\s+planned)?(?:\s+tasks?|\s+plan)?(?:\s+i\s+will(?:\s+work\s+on)?)?|for\s+tomorrow|under\s+(?:this\s+)?planned\s+tasks?|planned\s+tasks?(?:\s+for\s+today|\s+today)?|today(?:'s)?\s+plan|under\s+(?:this\s+)?completed\s+tasks?|completed\s+tasks?(?:\s+for\s+today|\s+today)?|what\s+i\s+(?:did|completed)|today\s+i\s+(?:completed|finished|did)|pending\s+tasks?|pending\s+work|remaining\s+tasks?|challenges?(?:\s*(?:or|\/)\s*blockers?)?|blockers?(?:\s+if\s+any)?|issues?\s+faced)\b\s*[:,\-]?\s*/gi;
+
+  const markers = [];
+  let m;
+  while ((m = markerRegex.exec(raw)) !== null) {
+    const label = m[1].toLowerCase();
+    let section = 'completed';
+    if (label.includes('next day') || label.includes('tomorrow')) {
+      section = 'nextDay';
+    } else if (label.includes('planned') || label.includes('plan')) {
+      section = 'planned';
+    } else if (label.includes('pending') || label.includes('remaining')) {
+      section = 'pending';
+    } else if (label.includes('challenge') || label.includes('blocker') || label.includes('issue')) {
+      section = 'challenges';
+    } else if (label.includes('completed') || label.includes('did') || label.includes('finished')) {
+      section = 'completed';
+    }
+    markers.push({
+      section,
+      start: m.index,
+      contentStart: m.index + m[0].length
+    });
+  }
+
+  const buckets = {
+    planned: '',
+    completed: '',
+    pending: '',
+    nextDay: '',
+    challenges: ''
+  };
+
+  if (markers.length > 0) {
+    // Capture any preamble before first marker into completed/planned narrative
+    const preamble = raw.substring(0, markers[0].start).trim();
+    if (preamble && preamble.length > 12 && !/^(?:hi|hello|today\s+i\s+worked\s+on\s+nexora(?:\s+project)?\.?)$/i.test(preamble)) {
+      buckets.completed += (buckets.completed ? '. ' : '') + preamble;
+    }
+
+    for (let i = 0; i < markers.length; i++) {
+      const curr = markers[i];
+      const nextStart = i + 1 < markers.length ? markers[i + 1].start : raw.length;
+      const chunk = raw.substring(curr.contentStart, nextStart).trim();
+      if (chunk) {
+        buckets[curr.section] += (buckets[curr.section] ? '\n' : '') + chunk;
+      }
+    }
+  } else {
+    // Natural unformatted speech (e.g. "Today in Nexora I built login page, fixed CSS bug, and tomorrow I will test APIs")
+    const sentences = raw.split(/(?<=[.!?])\s+|\n+/).map(s => s.trim()).filter(Boolean);
+    for (const s of sentences) {
+      const low = s.toLowerCase();
+      if (/\b(?:tomorrow|next\s+day|will\s+work\s+on)\b/.test(low)) {
+        buckets.nextDay += (buckets.nextDay ? '. ' : '') + s;
+      } else if (/\b(?:pending|remaining|left\s+to\s+do|not\s+yet)\b/.test(low)) {
+        buckets.pending += (buckets.pending ? '. ' : '') + s;
+      } else if (/\b(?:blocker|challenge|stuck|waiting\s+for|issue\s+with)\b/.test(low)) {
+        buckets.challenges += (buckets.challenges ? '. ' : '') + s;
+      } else if (/\b(?:planned|assigned|supposed\s+to)\b/.test(low)) {
+        buckets.planned += (buckets.planned ? '. ' : '') + s;
+      } else {
+        buckets.completed += (buckets.completed ? '. ' : '') + s;
+      }
+    }
+  }
+
+  let plannedItems = splitSpokenList(buckets.planned);
+  let completedItems = splitSpokenList(buckets.completed);
+  const pendingItems = splitSpokenList(buckets.pending);
+  const nextDayItems = splitSpokenList(buckets.nextDay);
+  const challengeItems = splitSpokenList(buckets.challenges);
+
+  // Intelligent cross-derivation so both Planned & Completed rows are populated even if user only dictated one
+  if (plannedItems.length === 0 && completedItems.length > 0) {
+    plannedItems = [...completedItems];
+  }
+  if (completedItems.length === 0 && plannedItems.length > 0) {
+    completedItems = [...plannedItems];
+  }
+  if (plannedItems.length === 0 && completedItems.length === 0) {
+    return getDefaultNexoraSchedule(dow);
+  }
+
+  const plannedBuilt = buildNexoraModulesAndTasks(plannedItems, 'planned');
+  const completedBuilt = buildNexoraModulesAndTasks(completedItems, 'completed');
+  const nextDayBuilt = buildNexoraModulesAndTasks(nextDayItems, 'planned');
+
+  const isNextDayNA = nextDayItems.length === 0;
+
+  return {
+    technology: 'Web Development',
+    projectName: PROJECT_BRAND,
+    activeDayNumber: dow,
+    activeDayName: dayNames[dow] || 'Today',
+    topicCategory: PROJECT_BRAND,
+    nextDayTopicCategory: PROJECT_BRAND,
+    sourceText: raw,
+    plannedToday: {
+      topics: plannedBuilt.topics,
+      tasks: plannedBuilt.tasks,
+      react: plannedBuilt.topics
+    },
+    completedToday: {
+      topics: completedBuilt.topics,
+      tasks: completedBuilt.tasks,
+      react: completedBuilt.topics
+    },
+    pending: pendingItems.length > 0 ? pendingItems : 'N/A',
+    plannedNextDay: isNextDayNA ? {
+      isNA: true,
+      nextDayName: null,
+      topicCategory: PROJECT_BRAND,
+      topics: [],
+      tasks: [],
+      react: []
+    } : {
+      isNA: false,
+      nextDayName: dayNames[(dow + 1) % 7],
+      topicCategory: PROJECT_BRAND,
+      topics: nextDayBuilt.topics,
+      tasks: nextDayBuilt.tasks,
+      react: nextDayBuilt.topics
+    },
+    challenges: challengeItems.length > 0 ? challengeItems : 'N/A'
+  };
+}
+
+export function generateClientDraft(promptText, tone = 'professional', activeDay = null, customDays = null, existingSchedule = null) {
   const lower = (promptText || '').toLowerCase();
   const now = new Date();
   const dd = String(now.getDate()).padStart(2, '0');
@@ -594,9 +975,30 @@ export function generateClientDraft(promptText, tone = 'professional', activeDay
     effectiveDay = (dow >= 1 && dow <= 5) ? dow : 1;
   }
 
-  const isPastedCurriculum = (lower.includes('topics covered') || lower.includes('topics') || lower.includes('syllabus') || lower.includes('day 1') || lower.includes('day 2')) && (lower.includes('assigned') || lower.includes('task') || lower.includes('assignment'));
-  const isEOD = isPastedCurriculum || lower.includes('eod') || lower.includes('evening') || lower.includes('task summary') || lower.includes('daily') || lower.includes('status report') || lower.includes('task') || lower.includes('react') || lower.includes('javascript');
-  const isLeave = !isPastedCurriculum && (lower.includes('leave') || lower.includes('vacation') || lower.includes('sick') || lower.includes('casual') || lower.includes('pto') || lower.includes('off'));
+  const isLeave = (lower.includes('leave') || lower.includes('vacation') || lower.includes('sick') || lower.includes('casual') || lower.includes('pto') || lower.includes('half day')) && !lower.includes('planned task') && !lower.includes('completed task');
+  const isPastedCurriculum = (lower.includes('topics covered') || lower.includes('syllabus') || lower.includes('day 1') || lower.includes('day 2')) && (lower.includes('assigned') || lower.includes('assignment'));
+  const isProjectOrQA = !lower.includes('planned task') && !lower.includes('completed task') && !lower.includes('nexora') && !lower.includes('eod') && (lower.includes('project recommendation') || lower.includes('proposal') || lower.includes('sprint release') || lower.includes('qa sign-off') || lower.includes('regression'));
+
+  const isVoiceOrProjectEOD = !isLeave && !isPastedCurriculum && !isProjectOrQA && (
+    lower.includes('nexora') ||
+    lower.includes('planned') ||
+    lower.includes('completed') ||
+    lower.includes('pending') ||
+    lower.includes('blocker') ||
+    lower.includes('challenge') ||
+    lower.includes('today i') ||
+    lower.includes('worked on') ||
+    lower.includes('finished') ||
+    lower.includes('built') ||
+    lower.includes('created') ||
+    lower.includes('fixed') ||
+    lower.includes('integrated') ||
+    lower.includes('eod') ||
+    lower.includes('evening') ||
+    lower.includes('status report') ||
+    lower.includes('task') ||
+    lower.includes('tomorrow')
+  );
 
   if (isPastedCurriculum) {
     const parsedDays = parseWeeklyEmailClient(promptText);
@@ -620,8 +1022,12 @@ export function generateClientDraft(promptText, tone = 'professional', activeDay
     };
   }
 
-  if (isEOD) {
-    const schedule = getClientTodaySchedule(effectiveDay, customDays);
+  if (isVoiceOrProjectEOD) {
+    const isGenericButtonOnly = /^(?:generate\s+)?daily\s+evening\s+eod(?:\s+table)?$/i.test((promptText || '').trim());
+    const schedule = isGenericButtonOnly
+      ? getDefaultNexoraSchedule(effectiveDay)
+      : parseSpokenEODUpdate(promptText, existingSchedule);
+
     const subject = `Daily Status Report [${dd}-${mm}-${yyyy}]`;
     const htmlBody = generateClientHtmlTable(schedule);
     const body = generateClientTextFormat(schedule);

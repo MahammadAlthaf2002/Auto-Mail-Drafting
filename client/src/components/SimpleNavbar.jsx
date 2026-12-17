@@ -13,22 +13,26 @@ export default function SimpleNavbar({
   const isRealConnected = Boolean(currentUser?.outlook_connected && currentUser?.outlook_email);
 
   return (
-    <header className="bg-[#0078d4] text-white shadow-md sticky top-0 z-40 px-4 sm:px-6 lg:px-8 py-2.5">
-      <div className="max-w-7xl mx-auto flex items-center justify-between">
+    <header className="bg-gradient-to-r from-[#005a9e] via-[#0078d4] to-[#106ebe] text-white shadow-md sticky top-0 z-40 px-4 sm:px-6 lg:px-8 py-2.5">
+      <div className="max-w-[1440px] mx-auto flex items-center justify-between">
         
-        {/* Microsoft Outlook Brand */}
+        {/* Microsoft Outlook Brand & Active Project */}
         <div className="flex items-center space-x-3">
-          <div className="w-8 h-8 rounded-lg bg-white/20 flex items-center justify-center text-white shadow-inner">
+          <div className="w-9 h-9 rounded-xl bg-white/15 backdrop-blur-sm border border-white/20 flex items-center justify-center text-white shadow-inner">
             <Mail className="w-5 h-5" />
           </div>
           <div>
             <div className="flex items-center space-x-2">
-              <span className="font-bold text-base tracking-tight">Outlook <span className="font-light text-blue-200">MailCraft AI</span></span>
-              <span className="text-[10px] uppercase font-bold px-2 py-0.5 rounded bg-white/20 text-white tracking-wider">
-                Microsoft 365
+              <span className="font-bold text-base tracking-tight">
+                MailCraft <span className="font-light text-blue-100">AI Studio</span>
+              </span>
+              <span className="text-[10px] uppercase font-bold px-2 py-0.5 rounded-full bg-emerald-400/20 border border-emerald-300/40 text-emerald-100 tracking-wider">
+                Nexora Project
               </span>
             </div>
-            <p className="text-[11px] text-blue-100 hidden sm:block">AI Email Assistant & Scheduled Outlook Dispatch</p>
+            <p className="text-[11px] text-blue-100 hidden sm:block">
+              Voice-to-EOD Table Assistant & Automated Outlook Dispatch
+            </p>
           </div>
         </div>
 

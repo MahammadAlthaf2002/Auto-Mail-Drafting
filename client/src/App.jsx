@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import SimpleNavbar from './components/SimpleNavbar';
+import VoiceChatBox from './components/VoiceChatBox';
 import ConnectOutlookModal from './components/ConnectOutlookModal';
 import RecipientTickSelector from './components/RecipientTickSelector';
 import ScheduleModal from './components/ScheduleModal';
@@ -7,40 +8,54 @@ import ScheduledQueueModal from './components/ScheduledQueueModal';
 import EODTablePreview from './components/EODTablePreview';
 import WeeklyTaskChartModal from './components/WeeklyTaskChartModal';
 import OutlookHelperModal from './components/OutlookHelperModal';
-import { 
-  defaultUser, 
-  defaultContacts, 
-  defaultPresetGroups, 
+import {
+  defaultUser,
+  defaultContacts,
+  defaultPresetGroups,
   defaultWeeklyDays,
+  getDefaultNexoraSchedule,
   getClientTodaySchedule,
   generateClientDraft,
   generateClientHtmlTable,
-  generateClientTextFormat
+  generateClientTextFormat,
+  resolveProjectTopicTitle
 } from './services/clientEmailService';
-import { 
-  Sparkles, 
-  Send, 
-  Clock, 
-  FileText, 
-  CheckCircle2, 
-  AlertCircle, 
-  Paperclip, 
-  X, 
-  RefreshCw, 
-  Globe, 
-  Trash2, 
-  Calendar, 
-  Briefcase, 
-  Plane, 
-  CheckSquare, 
-  Key, 
-  Inbox,
+import {
+  Send,
+  Clock,
+  FileText,
+  CheckCircle2,
+  AlertCircle,
+  Paperclip,
+  X,
+  RefreshCw,
+  Globe,
+  Trash2,
+  Calendar,
+  Briefcase,
+  Plane,
+  CheckSquare,
+  Key,
   BarChart2,
-  Download
+  Download,
+  Users,
+  Mic,
+  Table2,
+  SlidersHorizontal
 } from 'lucide-react';
 
+function getTodaySubject() {
+  const now = new Date();
+  const dd = String(now.getDate()).padStart(2, '0');
+  const mm = String(now.getMonth() + 1).padStart(2, '0');
+  const yyyy = now.getFullYear();
+  return `Daily Status Report [${dd}-${mm}-${yyyy}]`;
+}
+
 export default function App() {
-  // App Data States - seeded with robust defaults so static cloud deployments always work
+  const initialNexora = getDefaultNexoraSchedule();
+
+  // App Data States
   const [currentUser, setCurrentUser] = useState(defaultUser);
   const [allUsers, setAllUsers] = useState([defaultUser]);
   const [allContacts, setAllContacts] = useState(defaultContacts);
@@ -57,24 +72,19 @@ export default function App() {
     return defaultWeeklyDays;
   });
 
-  const handleScheduleUpdated = (days) => {
-    if (Array.isArray(days) && days.length > 0) {
-      setWeeklySchedule(days);
-      try {
-        localStorage.setItem('mailcraft_weekly_schedule', JSON.stringify(days));
-      } catch (e) {}
-    }
-  };
+  // Voice & Chat Messages
+  const [chatMessages, setChatMessages] = useState([]);
 
-  // Email Composer States
-  const [prompt, setPrompt] = useState('');
+  // Email Composer States (Pre-seeded with Nexora EOD Table so format is immediately ready)
   const [tone, setTone] = useState('professional');
-  const [subject, setSubject] = useState('');
-  const [body, setBody] = useState('');
-  const [htmlBody, setHtmlBody] = useState('');
-  const [isEODTable, setIsEODTable] = useState(false);
-  const [scheduleData, setScheduleData] = useState(null);
-  const [viewMode, setViewMode] = useState('table');
+  const [subject, setSubject] = useState(getTodaySubject());
+  const [scheduleData, setScheduleData] = useState(initialNexora);
+  const [htmlBody, setHtmlBody] = useState(() => generateClientHtmlTable(initialNexora));
+  const [body, setBody] = useState(() => generateClientTextFormat(initialNexora));
+  const [isEODTable, setIsEODTable] = useState(true);
+  const [viewMode, setViewMode] = useState('table'); // 'table' | 'text'
+  const [workspaceTab, setWorkspaceTab] = useState('composer'); // 'composer' | 'recipients'
+
   const [isSyncingInbox, setIsSyncingInbox] = useState(false);
   const [selectedTo, setSelectedTo] = useState([defaultContacts[0], defaultContacts[1]]);
   const [selectedCc, setSelectedCc] = useState([defaultContacts[3]]);
@@ -144,19 +154,44 @@ export default function App() {
     }
   };
 
-  // AI Generation from Prompt (Works online with API, and seamlessly offline/static via clientEmailService)
-  const handleGenerate = async (customPrompt = null) => {
-    const activePrompt = customPrompt || prompt;
-    if (!activePrompt.trim()) {
-      showToast('Please type your notes or prompt first', 'error');
+  const handleScheduleUpdated = (days) => {
+    if (Array.isArray(days) && days.length > 0) {
+      setWeeklySchedule(days);
+      try {
+        localStorage.setItem('mailcraft_weekly_schedule', JSON.stringify(days));
+      } catch (e) {}
+    }
+  };
+
+  // Update live table from inline edits
+  const handleInlineScheduleEdit = (updatedSchedule) => {
+    setScheduleData(updatedSchedule);
+    setHtmlBody(generateClientHtmlTable(updatedSchedule));
+    setBody(generateClientTextFormat(updatedSchedule));
+  };
+
+  // Core Voice / Chat Box Analyzer & Draft Generator
+  const handleVoiceOrChatAnalyze = async (spokenOrTypedText, meta = {}) => {
+    const cleanInput = (spokenOrTypedText || '').trim();
+    if (!cleanInput) {
+      showToast('Please speak or type your task update first', 'error');
       return;
     }
 
+    const userMsg = {
+      id: `u-${Date.now()}`,
+      role: 'user',
+      content: cleanInput,
+      source: meta.source || 'text',
+      audioUrl: meta.audioUrl || null,
+      durationSec: meta.durationSec || 0
+    };
+    setChatMessages((prev) => [...prev, userMsg]);
     setIsGenerating(true);
+
     try {
       let data = null;
 
-      // Try server API first if reachable
       try {
         const res = await fetch('/api/ai/generate', {
           method: 'POST',
@@ -165,66 +200,101 @@ export default function App() {
             'x-user-id': currentUser?.id || 'usr-althaf'
           },
           body: JSON.stringify({
-            prompt: activePrompt,
+            prompt: cleanInput,
             tone,
-            attachments
+            attachments,
+            existingSchedule: isEODTable ? scheduleData : null
           })
         });
         if (res && res.ok) {
-          const contentType = res.headers.get('content-type') || '';
-          if (contentType.includes('application/json')) {
+          const ct = res.headers.get('content-type') || '';
+          if (ct.includes('application/json')) {
             const json = await res.json().catch(() => null);
             if (json && json.success) data = json;
           }
         }
       } catch (networkErr) {
-        console.warn('Server API not responding, falling back to autonomous client-side AI generator');
+        console.warn('Server API unavailable, using autonomous client analyzer');
       }
 
-      // Fallback: Autonomous client-side generator ensures Vercel / static hosting works flawlessly
       if (!data) {
         const todayDate = new Date();
         let dayOfWeek = todayDate.getDay();
         if (dayOfWeek === 0 || dayOfWeek === 6) dayOfWeek = 1;
-        data = generateClientDraft(activePrompt, tone, dayOfWeek, weeklySchedule);
+        data = generateClientDraft(
+          cleanInput,
+          tone,
+          dayOfWeek,
+          weeklySchedule,
+          isEODTable ? scheduleData : null
+        );
       }
 
       if (data && data.success && data.draft) {
+        // Ensure Nexora branding is preserved in table output
+        let normalizedSchedule = data.draft.scheduleData;
+        if (normalizedSchedule) {
+          normalizedSchedule = {
+            ...normalizedSchedule,
+            topicCategory: resolveProjectTopicTitle(normalizedSchedule.topicCategory),
+            nextDayTopicCategory: resolveProjectTopicTitle(normalizedSchedule.nextDayTopicCategory)
+          };
+        }
+
+        const nextHtml = normalizedSchedule
+          ? generateClientHtmlTable(normalizedSchedule)
+          : data.draft.htmlBody || '';
+        const nextText = normalizedSchedule
+          ? generateClientTextFormat(normalizedSchedule)
+          : data.draft.body;
+
         setSubject(data.draft.subject);
-        setBody(data.draft.body);
-        setHtmlBody(data.draft.htmlBody || '');
+        setBody(nextText);
+        setHtmlBody(nextHtml);
         setIsEODTable(Boolean(data.draft.isEODTable));
-        setScheduleData(data.draft.scheduleData || null);
-        if (data.draft.isEODTable) setViewMode('table');
+        setScheduleData(normalizedSchedule || null);
+        if (data.draft.isEODTable) {
+          setViewMode('table');
+          setWorkspaceTab('composer');
+        }
         if (data.draft.suggestedTo?.length > 0) setSelectedTo(data.draft.suggestedTo);
         if (data.draft.suggestedCc?.length > 0) setSelectedCc(data.draft.suggestedCc);
 
-        if (data.draft.scheduleData) {
-          try {
-            const stored = localStorage.getItem('mailcraft_weekly_schedule');
-            if (stored) {
-              const parsed = JSON.parse(stored);
-              if (Array.isArray(parsed) && parsed.length > 0) {
-                setWeeklySchedule(parsed);
-              }
-            }
-          } catch (e) {}
-        }
+        const plannedCount =
+          (normalizedSchedule?.plannedToday?.tasks?.length || 0);
+        const completedCount =
+          (normalizedSchedule?.completedToday?.tasks?.length || 0);
+        const projectLabel = normalizedSchedule?.topicCategory || 'Nexora';
 
-        const catName = data.draft.scheduleData?.topicCategory || 'Topics';
+        const assistantMsg = {
+          id: `a-${Date.now()}`,
+          role: 'assistant',
+          content: data.draft.isEODTable
+            ? `Analyzed your ${meta.source === 'voice' ? 'voice note' : 'message'} and updated the ${projectLabel} EOD table with ${plannedCount} planned and ${completedCount} completed task points.`
+            : `Prepared draft "${data.draft.subject}" and matched ${data.draft.suggestedTo?.length || 0} TO and ${data.draft.suggestedCc?.length || 0} CC recipients.`,
+          summary: data.draft.isEODTable
+            ? {
+                project: projectLabel,
+                plannedCount,
+                completedCount
+              }
+            : null
+        };
+        setChatMessages((prev) => [...prev, assistantMsg]);
+
         showToast(
-          data.draft.isEODTable ? 'Daily EOD Task Table Generated!' : 'Email draft generated!',
+          data.draft.isEODTable ? `${projectLabel} EOD Table Updated!` : 'Email Draft Generated!',
           'success',
-          data.draft.isEODTable 
-            ? `Populated 5 ${catName} points & 5 Task points for Web Development. Auto-addressed to Prasanna Gunji & Nafisa Khanam Pathan.`
-            : `Auto-filled subject, body, and selected ${data.draft.suggestedTo.length} TO and ${data.draft.suggestedCc.length} CC recipients.`
+          data.draft.isEODTable
+            ? `Updated 1. ${projectLabel}: & 2.Tasks: for Planned (${plannedCount}) & Completed (${completedCount}) rows.`
+            : `Auto-filled subject, body, and recipients.`
         );
       } else {
-        showToast(data?.error || 'Failed to generate email', 'error');
+        showToast(data?.error || 'Failed to analyze input', 'error');
       }
     } catch (err) {
-      console.error('Error generating email:', err);
-      showToast('Error generating email draft', 'error');
+      console.error('Error analyzing voice/chat input:', err);
+      showToast('Error analyzing input', 'error');
     } finally {
       setIsGenerating(false);
     }
@@ -233,26 +303,37 @@ export default function App() {
   // 1-Click Quick Actions
   const handleQuickCategory = (type) => {
     if (type === 'leave') {
-      const leavePrompt = 'I would like to apply for leave for tomorrow due to personal issue. Please grant me leave for one day.';
-      setPrompt(leavePrompt);
-      handleGenerate(leavePrompt);
+      handleVoiceOrChatAnalyze(
+        'I would like to apply for leave for tomorrow due to personal issue. Please grant me leave for one day.',
+        { source: 'preset' }
+      );
     } else if (type === 'eod') {
-      const todayDate = new Date();
-      let currentDayOfWeek = todayDate.getDay(); // 0 Sun, 1 Mon ... 5 Fri, 6 Sat
-      if (currentDayOfWeek === 0 || currentDayOfWeek === 6) currentDayOfWeek = 5;
-      handleSelectDayForEOD(currentDayOfWeek, weeklySchedule);
+      const freshNexora = getDefaultNexoraSchedule();
+      setScheduleData(freshNexora);
+      setHtmlBody(generateClientHtmlTable(freshNexora));
+      setBody(generateClientTextFormat(freshNexora));
+      setIsEODTable(true);
+      setViewMode('table');
+      setWorkspaceTab('composer');
+      setSubject(getTodaySubject());
+      const prasanna = allContacts.find((c) => c.email.includes('prasanna')) || defaultContacts[0];
+      const nafisa = allContacts.find((c) => c.email.includes('nafisa')) || defaultContacts[1];
+      setSelectedTo([prasanna, nafisa]);
+      showToast('Nexora Project EOD Table Ready', 'success', 'Speak into the mic to populate today’s tasks.');
     } else if (type === 'project') {
-      const projPrompt = 'Draft project recommendation: proposed architectural performance upgrades to reduce API latency and enhance staging reliability for Q4.';
-      setPrompt(projPrompt);
-      handleGenerate(projPrompt);
+      handleVoiceOrChatAnalyze(
+        'Draft project recommendation: proposed architectural performance upgrades to reduce API latency and enhance staging reliability for Nexora Q4 release.',
+        { source: 'preset' }
+      );
     } else if (type === 'qa') {
-      const qaPrompt = 'Draft sprint release: staging candidate build v2.4 deployed for regression tests. Sign-off requested by noon tomorrow.';
-      setPrompt(qaPrompt);
-      handleGenerate(qaPrompt);
+      handleVoiceOrChatAnalyze(
+        'Draft sprint release: Nexora staging build v2.4 deployed for QA regression testing. Sign-off requested by noon tomorrow.',
+        { source: 'preset' }
+      );
     }
   };
 
-  // Scan real Outlook inbox for weekly email from Prasanna Gunji
+  // Scan real Outlook inbox
   const handleSyncInbox = async () => {
     setIsSyncingInbox(true);
     try {
@@ -263,11 +344,10 @@ export default function App() {
       const data = await res.json();
       if (data.success) {
         showToast(
-          `Weekly Tasks Synced: ${data.sheet?.title || data.dayActive}!`,
+          `Synced: ${data.sheet?.title || 'Inbox Tasks'}!`,
           'success',
-          `Curriculum loaded from ${data.syncSource}. Today's topics and tasks ready for EOD.`
+          `Loaded from ${data.syncSource}.`
         );
-        handleQuickCategory('eod');
       } else {
         showToast(data.error || 'Could not sync inbox tasks', 'error');
       }
@@ -278,13 +358,14 @@ export default function App() {
     }
   };
 
-  // Select a specific day (Day 1..5) from the Weekly Chart for EOD table
+  // Select a specific day from Weekly Chart Modal
   const handleSelectDayForEOD = async (selectedDayOrNumber, allDaysList = null) => {
     try {
-      const daysList = (Array.isArray(allDaysList) && allDaysList.length > 0) ? allDaysList : weeklySchedule;
-      const dayNumber = typeof selectedDayOrNumber === 'object' && selectedDayOrNumber !== null 
-        ? Number(selectedDayOrNumber.dayNumber || 1) 
-        : Number(selectedDayOrNumber || 1);
+      const daysList = Array.isArray(allDaysList) && allDaysList.length > 0 ? allDaysList : weeklySchedule;
+      const dayNumber =
+        typeof selectedDayOrNumber === 'object' && selectedDayOrNumber !== null
+          ? Number(selectedDayOrNumber.dayNumber || 1)
+          : Number(selectedDayOrNumber || 1);
 
       if (Array.isArray(allDaysList) && allDaysList.length > 0) {
         setWeeklySchedule(allDaysList);
@@ -293,12 +374,13 @@ export default function App() {
         } catch (e) {}
       }
 
-      // Always calculate using client schedule (respecting user's active pasted curriculum)
       const schedule = getClientTodaySchedule(dayNumber, daysList);
+      schedule.topicCategory = resolveProjectTopicTitle(schedule.topicCategory);
+      schedule.nextDayTopicCategory = resolveProjectTopicTitle(schedule.nextDayTopicCategory);
+
       const htmlTable = generateClientHtmlTable(schedule);
       const bodyText = generateClientTextFormat(schedule);
 
-      // In background, also sync with local server if running
       fetch('/api/emails/set-active-eod-day', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -310,26 +392,16 @@ export default function App() {
       setBody(bodyText);
       setIsEODTable(true);
       setViewMode('table');
+      setWorkspaceTab('composer');
+      setSubject(getTodaySubject());
 
-      const now = new Date();
-      const dd = String(now.getDate()).padStart(2, '0');
-      const mm = String(now.getMonth() + 1).padStart(2, '0');
-      const yyyy = now.getFullYear();
-      setSubject(`Daily Status Report [${dd}-${mm}-${yyyy}]`);
-
-      // Auto select Prasanna Gunji & Nafisa Khanam Pathan in TO
-      const prasanna = allContacts.find(c => c.email.includes('prasanna')) || defaultContacts[0];
-      const nafisa = allContacts.find(c => c.email.includes('nafisa')) || defaultContacts[1];
+      const prasanna = allContacts.find((c) => c.email.includes('prasanna')) || defaultContacts[0];
+      const nafisa = allContacts.find((c) => c.email.includes('nafisa')) || defaultContacts[1];
       setSelectedTo([prasanna, nafisa]);
 
-      const catName = schedule?.topicCategory || 'Topics';
-      const topicsCount = schedule?.plannedToday?.topics?.length || schedule?.plannedToday?.react?.length || 0;
-      const tasksCount = schedule?.plannedToday?.tasks?.length || 0;
-
       showToast(
-        `Loaded Day ${dayNumber} (${schedule?.activeDayName || 'Workday'}) for EOD!`,
-        'success',
-        `Planned: ${topicsCount} ${catName} & ${tasksCount} Tasks. Completed: 5 points.`
+        `Loaded Day ${dayNumber} (${schedule?.activeDayName || 'Workday'}) into Nexora Table!`,
+        'success'
       );
     } catch (err) {
       console.error('Error selecting day for EOD:', err);
@@ -337,7 +409,7 @@ export default function App() {
     }
   };
 
-  // Action 1: Save to Real Outlook Draft
+  // Action 1: Save to Outlook Draft
   const handleSaveDraft = async () => {
     if (!subject && !body) {
       showToast('Please generate or enter email content first', 'error');
@@ -377,18 +449,17 @@ export default function App() {
           showToast(
             'Saved into your Real Outlook Drafts!',
             'success',
-            'Synchronized directly to your Outlook account. Open your Outlook app or web to see it in your Drafts folder!'
+            'Synchronized directly to your Outlook account.'
           );
         } else {
           showToast(
             'Draft saved in MailCraft',
             'info',
-            'To synchronize directly into your real Outlook Drafts folder, connect your Outlook account via the "Connect Real Outlook" button above.'
+            'Connect your real Outlook account above to sync into Outlook Drafts.'
           );
         }
         refreshMailbox();
       } else {
-        // Fallback: Save draft locally in browser storage so it is never lost on static/Vercel hosting
         const newDraft = {
           id: `draft-${Date.now()}`,
           subject,
@@ -403,12 +474,7 @@ export default function App() {
           draftsList.unshift(newDraft);
           localStorage.setItem('mailcraft_saved_drafts', JSON.stringify(draftsList.slice(0, 30)));
         } catch (e) {}
-
-        showToast(
-          'Draft saved in MailCraft Drafts!',
-          'success',
-          'Your draft data has been saved locally and is preserved.'
-        );
+        showToast('Draft saved locally!', 'success', 'Preserved in browser storage.');
       }
     } catch (err) {
       showToast('Error saving draft', 'error');
@@ -417,10 +483,10 @@ export default function App() {
     }
   };
 
-  // Action 2: Schedule Timer (e.g. 6:30 PM)
+  // Action 2: Schedule Timer
   const handleScheduleConfirm = async (scheduledTime) => {
     if (selectedTo.length === 0) {
-      showToast('Please select at least one TO recipient using tick marks', 'error');
+      showToast('Please select at least one TO recipient', 'error');
       return;
     }
 
@@ -444,11 +510,14 @@ export default function App() {
 
       const data = await res.json();
       if (data.success) {
-        const timeStr = new Date(scheduledTime).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+        const timeStr = new Date(scheduledTime).toLocaleTimeString([], {
+          hour: '2-digit',
+          minute: '2-digit'
+        });
         showToast(
           `Email scheduled for ${timeStr}!`,
           'success',
-          `Our background timer will automatically dispatch it via Outlook at ${timeStr} even if you are offline.`
+          `Background timer will automatically dispatch it at ${timeStr}.`
         );
         refreshMailbox();
       } else {
@@ -459,10 +528,10 @@ export default function App() {
     }
   };
 
-  // Action 3: Send Directly via Outlook Now
+  // Action 3: Send Directly via Outlook
   const handleSendDirect = async () => {
     if (selectedTo.length === 0) {
-      showToast('Please select at least one TO recipient using tick marks', 'error');
+      showToast('Please select at least one TO recipient', 'error');
       return;
     }
     if (!subject) {
@@ -492,19 +561,18 @@ export default function App() {
       if (data.success) {
         if (data.result.realEmailSent) {
           showToast(
-            `Email delivered to real inboxes from ${data.result.from}!`,
+            `Email delivered from ${data.result.from}!`,
             'success',
-            `Dispatched via ${data.result.deliveryMethod} to ${data.result.deliveredToCount} recipients.`
+            `Dispatched to ${data.result.deliveredToCount} recipients.`
           );
         } else {
           showToast(
-            `Email processed in MailCraft`,
+            'Email processed in MailCraft',
             'info',
-            'To send directly to real mailboxes, enter your Outlook credentials using the "Log In with OTP" button above.'
+            'Log in with your Outlook account above to send to live mailboxes.'
           );
         }
         refreshMailbox();
-        handleClearAll();
       } else {
         showToast(data.error || 'Failed to send email via Outlook', 'error');
       }
@@ -515,9 +583,8 @@ export default function App() {
     }
   };
 
-  // Action 4: Open Directly in Chrome Outlook Web Tab (with Auto-Copy & Helper Guide)
+  // Action 4: Open in Chrome Outlook Web
   const handleOpenInChromeOutlook = async () => {
-    // 1. Immediately copy rich formatted HTML table to system clipboard
     try {
       const container = document.getElementById('eod-table-container');
       const richHtml = container ? container.innerHTML : htmlBody;
@@ -539,7 +606,6 @@ export default function App() {
       console.warn('Clipboard write error:', clipErr);
     }
 
-    // 2. Open Outlook Deeplink & Trigger Guidance Modal
     try {
       let url = '';
       try {
@@ -562,10 +628,9 @@ export default function App() {
         }
       } catch (e) {}
 
-      // Fallback: Generate Microsoft Outlook web compose URL client-side
       if (!url) {
-        const toParam = selectedTo.map(c => c.email).join(';');
-        const ccParam = selectedCc.map(c => c.email).join(';');
+        const toParam = selectedTo.map((c) => c.email).join(';');
+        const ccParam = selectedCc.map((c) => c.email).join(';');
         const baseUrl = 'https://outlook.office.com/mail/deeplink/compose';
         const parts = [];
         if (toParam) parts.push(`to=${encodeURIComponent(toParam)}`);
@@ -578,13 +643,13 @@ export default function App() {
       setWebOutlookUrl(url);
       window.open(url, '_blank');
       setOutlookHelperOpen(true);
-      showToast('Draft opened in Chrome Outlook! Press Ctrl+V in Outlook to paste table.', 'success');
+      showToast('Opened in Chrome Outlook! Press Ctrl+V to paste the Nexora table.', 'success');
     } catch (err) {
       showToast('Could not open Chrome Outlook tab', 'error');
     }
   };
 
-  // Action 5: Download / Open Native Outlook Draft (.eml with Rich HTML Table)
+  // Action 5: Download .eml Draft
   const handleDownloadEmlDraft = async () => {
     try {
       const container = document.getElementById('eod-table-container');
@@ -609,7 +674,7 @@ export default function App() {
           const url = window.URL.createObjectURL(blob);
           const a = document.createElement('a');
           a.href = url;
-          a.download = `Outlook_Draft_${Date.now()}.eml`;
+          a.download = `Nexora_EOD_Draft_${Date.now()}.eml`;
           document.body.appendChild(a);
           a.click();
           window.URL.revokeObjectURL(url);
@@ -618,10 +683,9 @@ export default function App() {
         }
       } catch (netErr) {}
 
-      // Fallback: Autonomous client-side EML file generation
       if (!downloaded) {
-        const toHeader = selectedTo.map(c => `"${c.name}" <${c.email}>`).join(', ');
-        const ccHeader = selectedCc.map(c => `"${c.name}" <${c.email}>`).join(', ');
+        const toHeader = selectedTo.map((c) => `"${c.name}" <${c.email}>`).join(', ');
+        const ccHeader = selectedCc.map((c) => `"${c.name}" <${c.email}>`).join(', ');
         const boundary = `----=_NextPart_${Date.now()}`;
         const emlContent = [
           `To: ${toHeader}`,
@@ -642,20 +706,22 @@ export default function App() {
           richHtml || body.replace(/\n/g, '<br/>'),
           '',
           `--${boundary}--`
-        ].filter(line => line !== null).join('\r\n');
+        ]
+          .filter((line) => line !== null)
+          .join('\r\n');
 
         const blob = new Blob([emlContent], { type: 'message/rfc822' });
         const url = window.URL.createObjectURL(blob);
         const a = document.createElement('a');
         a.href = url;
-        a.download = `Outlook_Draft_${Date.now()}.eml`;
+        a.download = `Nexora_EOD_Draft_${Date.now()}.eml`;
         document.body.appendChild(a);
         a.click();
         window.URL.revokeObjectURL(url);
         document.body.removeChild(a);
       }
 
-      showToast('Downloaded Outlook .eml draft! Opens directly in Outlook with the table rendered.', 'success');
+      showToast('Downloaded .eml draft! Opens in Outlook with the table rendered.', 'success');
     } catch (err) {
       showToast('Error downloading Outlook draft', 'error');
     }
@@ -674,7 +740,7 @@ export default function App() {
         });
         const data = await res.json();
         if (data.success && data.attachment) {
-          setAttachments(prev => [...prev, data.attachment]);
+          setAttachments((prev) => [...prev, data.attachment]);
           showToast(`Attached file: ${data.attachment.original_name}`, 'info');
         }
       } catch (err) {
@@ -684,14 +750,11 @@ export default function App() {
   };
 
   const handleClearAll = () => {
-    setPrompt('');
     setSubject('');
     setBody('');
     setHtmlBody('');
     setIsEODTable(false);
     setScheduleData(null);
-    setSelectedTo([]);
-    setSelectedCc([]);
     setAttachments([]);
   };
 
@@ -710,9 +773,8 @@ export default function App() {
   const isConnected = Boolean(currentUser?.outlook_connected && currentUser?.outlook_email);
 
   return (
-    <div className="min-h-screen bg-[#f3f2f1] text-[#201f1e] flex flex-col font-sans selection:bg-[#0078d4] selection:text-white">
-      
-      {/* 1. Authentic Microsoft 365 Outlook Blue Navbar */}
+    <div className="min-h-screen bg-[#f3f4f6] text-[#201f1e] flex flex-col font-sans selection:bg-[#0078d4] selection:text-white">
+      {/* Top Bar */}
       <SimpleNavbar
         currentUser={currentUser}
         allUsers={allUsers}
@@ -722,391 +784,400 @@ export default function App() {
         scheduledCount={mailboxData?.stats?.scheduledCount || 0}
       />
 
-      {/* Main Workspace with White Outlook Cards */}
-      <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-5">
-        
-        {/* Real Outlook Login Guidance Banner if not connected */}
+      {/* Full-Width Advanced Command Workspace */}
+      <main className="flex-1 max-w-[1440px] w-full mx-auto px-4 sm:px-6 lg:px-8 py-5 space-y-4">
+        {/* Outlook Connection Banner if disconnected */}
         {!isConnected && (
-          <div className="p-4 rounded-xl bg-white border border-blue-200 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
+          <div className="p-3.5 rounded-xl bg-white border border-blue-200 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
             <div className="flex items-center space-x-3">
-              <div className="w-9 h-9 rounded-lg bg-blue-50 text-[#0078d4] flex items-center justify-center flex-shrink-0 border border-blue-100">
+              <div className="w-8 h-8 rounded-lg bg-blue-50 text-[#0078d4] flex items-center justify-center flex-shrink-0 border border-blue-100">
                 <Key className="w-4 h-4" />
               </div>
               <div>
-                <p className="font-bold text-slate-900 text-sm">Real Outlook Account Not Connected</p>
+                <p className="font-bold text-slate-900">Real Outlook Account Not Connected</p>
                 <p className="text-slate-600">
-                  Connect your real Outlook account via Microsoft 365 Sign-In (no password needed) or OTP to save drafts and send emails directly.
+                  Connect your Microsoft 365 account to save drafts and dispatch directly.
                 </p>
               </div>
             </div>
             <button
               onClick={() => setConnectModalOpen(true)}
-              className="px-4 py-2 rounded-lg bg-[#0078d4] hover:bg-[#106ebe] text-white font-bold whitespace-nowrap shadow-sm transition-colors text-xs"
+              className="px-4 py-2 rounded-lg bg-[#0078d4] hover:bg-[#106ebe] text-white font-bold whitespace-nowrap shadow-xs transition-colors"
             >
               Connect Real Outlook
             </button>
           </div>
         )}
 
-        {/* Step 1: AI Prompt & 1-Click Category Buttons */}
-        <section className="bg-white border border-slate-200/90 rounded-2xl p-6 sm:p-7 shadow-sm space-y-5">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-            <div className="flex items-center space-x-2.5">
-              <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-blue-50 text-[#0078d4] border border-blue-200">
-                Step 1
-              </span>
-              <div>
-                <h2 className="text-base font-bold text-slate-900 flex items-center">
-                  <Sparkles className="w-4 h-4 text-[#0078d4] mr-2" />
-                  What do you want to email? (AI Assist)
-                </h2>
-                <p className="text-xs text-slate-500">Pick a 1-click corporate action or type your notes</p>
-              </div>
-            </div>
+        {/* Executive Quick Command Strip */}
+        <section className="bg-white border border-slate-200/90 rounded-2xl p-3.5 shadow-xs flex flex-col xl:flex-row xl:items-center justify-between gap-3">
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={() => handleQuickCategory('eod')}
+              className="px-3.5 py-2 rounded-xl bg-gradient-to-r from-[#0078d4] to-indigo-600 hover:from-[#106ebe] hover:to-indigo-700 text-white text-xs font-bold flex items-center space-x-1.5 shadow-sm transition-all"
+            >
+              <Calendar className="w-3.5 h-3.5" />
+              <span>Nexora Daily EOD</span>
+            </button>
 
-            {/* Clean Tone Selector */}
-            <div className="flex items-center space-x-1.5 bg-slate-100/80 p-1 rounded-xl border border-slate-200 text-xs">
-              <span className="text-slate-500 px-2 font-medium">Tone:</span>
-              {['professional', 'concise', 'executive'].map(t => (
+            <button
+              type="button"
+              onClick={() => handleQuickCategory('leave')}
+              className="px-3.5 py-2 rounded-xl bg-blue-50 hover:bg-blue-100 border border-blue-200 text-[#0078d4] text-xs font-bold flex items-center space-x-1.5 transition-colors"
+            >
+              <Plane className="w-3.5 h-3.5" />
+              <span>Apply for Leave</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => handleQuickCategory('project')}
+              className="px-3.5 py-2 rounded-xl bg-purple-50 hover:bg-purple-100 border border-purple-200 text-purple-700 text-xs font-bold flex items-center space-x-1.5 transition-colors"
+            >
+              <Briefcase className="w-3.5 h-3.5" />
+              <span>Project Proposal</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => handleQuickCategory('qa')}
+              className="px-3.5 py-2 rounded-xl bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 text-emerald-700 text-xs font-bold flex items-center space-x-1.5 transition-colors"
+            >
+              <CheckSquare className="w-3.5 h-3.5" />
+              <span>Sprint QA Sign-Off</span>
+            </button>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2">
+            {/* Tone Pill */}
+            <div className="flex items-center space-x-1 bg-slate-100 p-1 rounded-xl border border-slate-200 text-xs">
+              <span className="text-slate-500 px-2 font-semibold flex items-center">
+                <SlidersHorizontal className="w-3 h-3 mr-1" />
+                Tone:
+              </span>
+              {['professional', 'concise', 'executive'].map((t) => (
                 <button
                   key={t}
                   type="button"
                   onClick={() => setTone(t)}
-                  className={`px-3 py-1 rounded-lg text-xs font-semibold capitalize transition-all ${
-                    tone === t ? 'bg-[#0078d4] text-white shadow-sm' : 'text-slate-600 hover:text-slate-900'
+                  className={`px-2.5 py-1 rounded-lg text-[11px] font-bold capitalize transition-all ${
+                    tone === t ? 'bg-[#0078d4] text-white shadow-xs' : 'text-slate-600 hover:text-slate-900'
                   }`}
                 >
                   {t}
                 </button>
               ))}
             </div>
-          </div>
 
-          {/* 1-Click Corporate Actions: Leave, EOD, Project, QA */}
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-1">
             <button
               type="button"
-              onClick={() => handleQuickCategory('leave')}
-              className="p-3.5 rounded-xl bg-gradient-to-br from-blue-50/70 to-white hover:from-blue-100/70 border border-slate-200 hover:border-[#0078d4]/40 text-left transition-all duration-200 group shadow-xs hover:shadow-sm"
+              onClick={() => {
+                setWeeklyChartInitialTab('chart');
+                setWeeklyChartModalOpen(true);
+              }}
+              className="px-3 py-1.5 rounded-xl bg-white border border-slate-300 hover:bg-slate-50 text-slate-700 font-bold text-xs flex items-center space-x-1.5 transition-colors"
             >
-              <div className="flex items-center space-x-2 text-[#0078d4] mb-1">
-                <div className="w-6 h-6 rounded-lg bg-blue-100/80 flex items-center justify-center text-[#0078d4] group-hover:scale-105 transition-transform">
-                  <Plane className="w-3.5 h-3.5" />
-                </div>
-                <span className="font-bold text-xs text-slate-900 group-hover:text-[#0078d4]">Apply for Leave</span>
-              </div>
-              <p className="text-[11px] text-slate-500 pl-8">1-Day Tomorrow / Custom</p>
+              <BarChart2 className="w-3.5 h-3.5 text-[#0078d4]" />
+              <span>Schedule Hub</span>
             </button>
 
             <button
               type="button"
-              onClick={() => handleQuickCategory('eod')}
-              className="p-3.5 rounded-xl bg-gradient-to-br from-amber-50 to-orange-50/40 hover:from-amber-100/80 border-2 border-amber-400 text-left transition-all duration-200 group shadow-sm ring-2 ring-amber-400/20"
+              onClick={handleSyncInbox}
+              disabled={isSyncingInbox}
+              className="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-900 text-white font-bold text-xs flex items-center space-x-1.5 transition-colors disabled:opacity-50"
             >
-              <div className="flex items-center space-x-2 text-amber-700 mb-1">
-                <div className="w-6 h-6 rounded-lg bg-amber-200/80 flex items-center justify-center text-amber-800 group-hover:scale-105 transition-transform">
-                  <Calendar className="w-3.5 h-3.5" />
-                </div>
-                <span className="font-bold text-xs text-slate-900 group-hover:text-amber-900">Daily Evening EOD</span>
-              </div>
-              <p className="text-[11px] font-semibold text-amber-800 pl-8">Web Dev 2-Column Table</p>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => handleQuickCategory('project')}
-              className="p-3.5 rounded-xl bg-gradient-to-br from-purple-50/70 to-white hover:from-purple-100/70 border border-slate-200 hover:border-purple-300 text-left transition-all duration-200 group shadow-xs hover:shadow-sm"
-            >
-              <div className="flex items-center space-x-2 text-purple-600 mb-1">
-                <div className="w-6 h-6 rounded-lg bg-purple-100/80 flex items-center justify-center text-purple-700 group-hover:scale-105 transition-transform">
-                  <Briefcase className="w-3.5 h-3.5" />
-                </div>
-                <span className="font-bold text-xs text-slate-900 group-hover:text-purple-700">Project Proposal</span>
-              </div>
-              <p className="text-[11px] text-slate-500 pl-8">Stakeholder Updates</p>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => handleQuickCategory('qa')}
-              className="p-3.5 rounded-xl bg-gradient-to-br from-emerald-50/70 to-white hover:from-emerald-100/70 border border-slate-200 hover:border-emerald-300 text-left transition-all duration-200 group shadow-xs hover:shadow-sm"
-            >
-              <div className="flex items-center space-x-2 text-emerald-600 mb-1">
-                <div className="w-6 h-6 rounded-lg bg-emerald-100/80 flex items-center justify-center text-emerald-700 group-hover:scale-105 transition-transform">
-                  <CheckSquare className="w-3.5 h-3.5" />
-                </div>
-                <span className="font-bold text-xs text-slate-900 group-hover:text-emerald-700">Sprint QA Sign-Off</span>
-              </div>
-              <p className="text-[11px] text-slate-500 pl-8">Auto-selects QA Squad</p>
-            </button>
-          </div>
-
-          {/* Prasanna Mam Weekly Inbox Tasks Sync Bar */}
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between p-4 rounded-xl bg-gradient-to-r from-blue-50/90 via-indigo-50/40 to-sky-50/90 border border-blue-200/90 text-xs gap-3 shadow-xs">
-            <div className="flex items-center space-x-3 text-slate-800">
-              <div className="w-9 h-9 rounded-xl bg-[#0078d4]/10 border border-[#0078d4]/20 flex items-center justify-center text-[#0078d4] flex-shrink-0 shadow-xs">
-                <Calendar className="w-4 h-4" />
-              </div>
-              <div>
-                <div className="flex items-center space-x-2">
-                  <p className="font-bold text-slate-900 text-sm">Prasanna Mam's Weekly Tasks</p>
-                  <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-blue-100 text-[#0078d4] border border-blue-200">Web Dev Curriculum</span>
-                </div>
-                <p className="text-[11px] text-slate-600 mt-0.5">
-                  Topics Covered & Assigned Tasks for Days 1–5 (with automated holiday detection)
-                </p>
-              </div>
-            </div>
-            <div className="flex flex-wrap items-center gap-2">
-              <button
-                type="button"
-                onClick={() => {
-                  setWeeklyChartInitialTab('chart');
-                  setWeeklyChartModalOpen(true);
-                }}
-                className="px-3.5 py-2 rounded-lg bg-white border border-[#0078d4] hover:bg-blue-50 text-[#0078d4] font-bold text-xs transition-colors flex items-center space-x-1.5 shadow-xs"
-              >
-                <BarChart2 className="w-3.5 h-3.5" />
-                <span>📊 View Weekly Chart</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  setWeeklyChartInitialTab('paste');
-                  setWeeklyChartModalOpen(true);
-                }}
-                className="px-3.5 py-2 rounded-lg bg-white border border-emerald-500 hover:bg-emerald-50 text-emerald-700 font-bold text-xs transition-colors flex items-center space-x-1.5 shadow-xs"
-              >
-                <span>📝 Paste Real Email</span>
-              </button>
-              <button
-                type="button"
-                onClick={handleSyncInbox}
-                disabled={isSyncingInbox}
-                className="px-3.5 py-2 rounded-lg bg-[#0078d4] hover:bg-[#106ebe] text-white font-bold text-xs transition-colors flex items-center space-x-1.5 shadow-sm disabled:opacity-50"
-              >
-                <RefreshCw className={`w-3.5 h-3.5 ${isSyncingInbox ? 'animate-spin' : ''}`} />
-                <span>{isSyncingInbox ? 'Scanning...' : 'Sync Outlook'}</span>
-              </button>
-            </div>
-          </div>
-
-          <textarea
-            value={prompt}
-            onChange={(e) => setPrompt(e.target.value)}
-            rows={3}
-            placeholder="e.g. Apply for leave tomorrow due to personal issue... OR generate Daily Evening EOD table for Day 5"
-            className="w-full bg-slate-50/70 border border-slate-300/80 focus:bg-white focus:border-[#0078d4] focus:ring-2 focus:ring-[#0078d4]/20 rounded-xl p-4 text-sm sm:text-base text-slate-900 placeholder-slate-400 focus:outline-none resize-none leading-relaxed transition-all shadow-xs"
-          />
-
-          <div className="flex justify-end">
-            <button
-              type="button"
-              onClick={() => handleGenerate()}
-              disabled={isGenerating || !prompt.trim()}
-              className="px-6 py-2.5 rounded-xl bg-[#0078d4] hover:bg-[#106ebe] text-white text-xs font-bold shadow-md hover:shadow-lg transition-all flex items-center space-x-2 disabled:opacity-50 active:scale-[0.98]"
-            >
-              {isGenerating ? <RefreshCw className="w-4 h-4 animate-spin" /> : <Sparkles className="w-4 h-4" />}
-              <span>{isGenerating ? 'AI Crafting Draft...' : 'Generate Email with AI'}</span>
+              <RefreshCw className={`w-3.5 h-3.5 ${isSyncingInbox ? 'animate-spin' : ''}`} />
+              <span>{isSyncingInbox ? 'Syncing...' : 'Sync Outlook'}</span>
             </button>
           </div>
         </section>
 
-        {/* Step 2: Recipient Selection with Tick Marks */}
-        <section>
-          <RecipientTickSelector
-            allContacts={allContacts}
-            presetGroups={presetGroups}
-            selectedTo={selectedTo}
-            selectedCc={selectedCc}
-            onUpdateTo={setSelectedTo}
-            onUpdateCc={setSelectedCc}
-          />
-        </section>
-
-        {/* Step 3: Review, Edit & The 3 Action Buttons */}
-        <section className="bg-white border border-slate-200/90 rounded-2xl p-6 sm:p-7 shadow-sm space-y-5">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-            <div className="flex items-center space-x-2.5">
-              <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
-                Step 3
-              </span>
-              <div>
-                <h2 className="text-base font-bold text-slate-900 flex items-center">
-                  <FileText className="w-4 h-4 text-[#0078d4] mr-2" />
-                  Review Email Content & Dispatch
-                </h2>
-                <p className="text-xs text-slate-500">Review or edit the auto-generated subject and content before dispatch</p>
-              </div>
-            </div>
-
-            {/* View Mode Toggle when EOD Table is active */}
-            {isEODTable && (
-              <div className="flex items-center space-x-1.5 bg-slate-100/80 p-1 rounded-xl border border-slate-200 text-xs">
-                <button
-                  type="button"
-                  onClick={() => setViewMode('table')}
-                  className={`px-3.5 py-1.5 rounded-lg text-xs font-bold transition-all ${
-                    viewMode === 'table' ? 'bg-[#0078d4] text-white shadow-sm' : 'text-slate-600 hover:text-slate-900'
-                  }`}
-                >
-                  📋 Formatted Table View
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setViewMode('text')}
-                  className={`px-3.5 py-1.5 rounded-lg text-xs font-bold transition-all ${
-                    viewMode === 'text' ? 'bg-[#0078d4] text-white shadow-sm' : 'text-slate-600 hover:text-slate-900'
-                  }`}
-                >
-                  📝 Plain Text Editor
-                </button>
-              </div>
-            )}
-          </div>
-
-          {/* Subject Line Input */}
-          <div>
-            <label className="text-xs font-bold text-slate-700 block mb-1.5">
-              Subject Line:
-            </label>
-            <input
-              type="text"
-              value={subject}
-              onChange={(e) => setSubject(e.target.value)}
-              placeholder="Email subject (auto-generated by AI based on prompt)..."
-              className="w-full bg-slate-50/70 border border-slate-300/80 focus:bg-white focus:border-[#0078d4] focus:ring-2 focus:ring-[#0078d4]/20 rounded-xl px-4 py-3 text-base font-semibold text-slate-900 placeholder-slate-400 focus:outline-none transition-all shadow-xs"
+        {/* Main Split Studio: Left Voice/AI Chat Box + Right Live Nexora EOD Table & Dispatch */}
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+          {/* LEFT: Voice & AI EOD Chat Box */}
+          <div className="lg:col-span-5 lg:sticky lg:top-20">
+            <VoiceChatBox
+              onAnalyzeInput={handleVoiceOrChatAnalyze}
+              chatMessages={chatMessages}
+              onClearChat={() => setChatMessages([])}
+              isGenerating={isGenerating}
+              hasActiveEOD={isEODTable}
             />
           </div>
 
-          {/* If EOD Table and Table View is selected, show Table Preview */}
-          {isEODTable && viewMode === 'table' ? (
-            <div>
-              <label className="text-xs font-bold text-slate-700 block mb-1.5">
-                EOD Task Summary Table (Screenshots Matching 2-Column Corporate Format):
-              </label>
-              <div className="rounded-xl border border-slate-200 overflow-hidden shadow-xs">
-                <EODTablePreview scheduleData={scheduleData} user={currentUser} />
-              </div>
-            </div>
-          ) : (
-            <div>
-              <label className="text-xs font-bold text-slate-700 block mb-1.5">
-                Email Body:
-              </label>
-              <textarea
-                value={body}
-                onChange={(e) => setBody(e.target.value)}
-                rows={12}
-                placeholder="Email content will appear here after clicking 'Generate Email with AI'. You can edit directly..."
-                className="w-full bg-slate-50/70 border border-slate-300/80 focus:bg-white focus:border-[#0078d4] focus:ring-2 focus:ring-[#0078d4]/20 rounded-xl p-4 text-sm sm:text-base text-slate-900 placeholder-slate-400 focus:outline-none resize-none font-sans leading-relaxed transition-all shadow-xs"
-              />
-            </div>
-          )}
+          {/* RIGHT: Live Nexora Table Preview, Recipients & Outlook Dispatch */}
+          <div className="lg:col-span-7 space-y-4">
+            <section className="bg-white border border-slate-200/90 rounded-2xl shadow-sm overflow-hidden">
+              {/* Studio Header & Sub-tabs */}
+              <div className="px-5 py-3.5 bg-slate-50/70 border-b border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div className="flex items-center space-x-2">
+                  <button
+                    type="button"
+                    onClick={() => setWorkspaceTab('composer')}
+                    className={`px-3.5 py-1.5 rounded-xl text-xs font-bold flex items-center space-x-1.5 transition-all ${
+                      workspaceTab === 'composer'
+                        ? 'bg-[#0078d4] text-white shadow-xs'
+                        : 'bg-white border border-slate-200 text-slate-600 hover:text-slate-900'
+                    }`}
+                  >
+                    <Table2 className="w-3.5 h-3.5" />
+                    <span>Nexora EOD Table & Draft</span>
+                  </button>
 
-          {/* Attachments & Clear Button */}
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-2 border-t border-slate-200">
-            <div className="flex items-center space-x-3">
-              <label className="cursor-pointer px-3.5 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 border border-slate-300 text-xs font-semibold text-slate-700 flex items-center space-x-1.5 transition-colors shadow-xs">
-                <Paperclip className="w-3.5 h-3.5 text-[#0078d4]" />
-                <span>Attach File</span>
-                <input type="file" onChange={handleFileUpload} className="hidden" />
-              </label>
-
-              {attachments.map(att => (
-                <div key={att.id} className="flex items-center space-x-1.5 px-2.5 py-1 rounded-lg bg-slate-100 border border-slate-200 text-xs text-slate-800">
-                  <span className="truncate max-w-[120px]">{att.original_name}</span>
-                  <button onClick={() => setAttachments(prev => prev.filter(a => a.id !== att.id))} className="text-slate-400 hover:text-red-600">
-                    <X className="w-3 h-3" />
+                  <button
+                    type="button"
+                    onClick={() => setWorkspaceTab('recipients')}
+                    className={`px-3.5 py-1.5 rounded-xl text-xs font-bold flex items-center space-x-1.5 transition-all ${
+                      workspaceTab === 'recipients'
+                        ? 'bg-[#0078d4] text-white shadow-xs'
+                        : 'bg-white border border-slate-200 text-slate-600 hover:text-slate-900'
+                    }`}
+                  >
+                    <Users className="w-3.5 h-3.5" />
+                    <span>
+                      Recipients ({selectedTo.length} TO / {selectedCc.length} CC)
+                    </span>
                   </button>
                 </div>
-              ))}
-            </div>
 
-            <button
-              type="button"
-              onClick={handleClearAll}
-              className="text-xs font-medium text-slate-500 hover:text-red-600 transition-colors flex items-center space-x-1"
-            >
-              <Trash2 className="w-3.5 h-3.5" />
-              <span>Clear Everything</span>
-            </button>
+                {workspaceTab === 'composer' && isEODTable && (
+                  <div className="flex items-center space-x-1 bg-white p-1 rounded-xl border border-slate-200 text-xs">
+                    <button
+                      type="button"
+                      onClick={() => setViewMode('table')}
+                      className={`px-3 py-1 rounded-lg text-xs font-bold transition-all ${
+                        viewMode === 'table' ? 'bg-[#0078d4] text-white shadow-xs' : 'text-slate-600 hover:text-slate-900'
+                      }`}
+                    >
+                      Table View
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setViewMode('text')}
+                      className={`px-3 py-1 rounded-lg text-xs font-bold transition-all ${
+                        viewMode === 'text' ? 'bg-[#0078d4] text-white shadow-xs' : 'text-slate-600 hover:text-slate-900'
+                      }`}
+                    >
+                      Plain Text
+                    </button>
+                  </div>
+                )}
+              </div>
+
+              {workspaceTab === 'recipients' ? (
+                <div className="p-4">
+                  <RecipientTickSelector
+                    allContacts={allContacts}
+                    presetGroups={presetGroups}
+                    selectedTo={selectedTo}
+                    selectedCc={selectedCc}
+                    onUpdateTo={setSelectedTo}
+                    onUpdateCc={setSelectedCc}
+                  />
+                </div>
+              ) : (
+                <div className="p-5 space-y-4">
+                  {/* Compact TO / CC Strip */}
+                  <div className="p-3 rounded-xl bg-slate-50 border border-slate-200 space-y-2 text-xs">
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="flex flex-wrap items-center gap-1.5 flex-1">
+                        <span className="font-bold text-slate-600 w-8">TO:</span>
+                        {selectedTo.length === 0 ? (
+                          <span className="text-slate-400 italic">None selected</span>
+                        ) : (
+                          selectedTo.map((c) => (
+                            <span
+                              key={c.id}
+                              className="inline-flex items-center space-x-1 px-2 py-0.5 rounded-md bg-blue-100/70 text-[#005a9e] font-semibold border border-blue-200"
+                            >
+                              <span>{c.name}</span>
+                              <button
+                                type="button"
+                                onClick={() => setSelectedTo((prev) => prev.filter((x) => x.id !== c.id))}
+                                className="hover:text-rose-600"
+                              >
+                                <X className="w-3 h-3" />
+                              </button>
+                            </span>
+                          ))
+                        )}
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => setWorkspaceTab('recipients')}
+                        className="text-[11px] font-bold text-[#0078d4] hover:underline whitespace-nowrap"
+                      >
+                        Edit Recipients
+                      </button>
+                    </div>
+
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <span className="font-bold text-slate-500 w-8">CC:</span>
+                      {selectedCc.length === 0 ? (
+                        <span className="text-slate-400 italic">None</span>
+                      ) : (
+                        selectedCc.map((c) => (
+                          <span
+                            key={c.id}
+                            className="inline-flex items-center space-x-1 px-2 py-0.5 rounded-md bg-slate-200/70 text-slate-700 font-medium border border-slate-300"
+                          >
+                            <span>{c.name}</span>
+                            <button
+                              type="button"
+                              onClick={() => setSelectedCc((prev) => prev.filter((x) => x.id !== c.id))}
+                              className="hover:text-rose-600"
+                            >
+                              <X className="w-3 h-3" />
+                            </button>
+                          </span>
+                        ))
+                      )}
+                    </div>
+                  </div>
+
+                  {/* Subject Line Input */}
+                  <div>
+                    <label className="text-xs font-bold text-slate-700 block mb-1">Subject Line:</label>
+                    <input
+                      type="text"
+                      value={subject}
+                      onChange={(e) => setSubject(e.target.value)}
+                      placeholder="Email subject..."
+                      className="w-full bg-slate-50/70 border border-slate-300 focus:bg-white focus:border-[#0078d4] focus:ring-2 focus:ring-[#0078d4]/15 rounded-xl px-4 py-2.5 text-sm font-bold text-slate-900 placeholder-slate-400 focus:outline-none transition-all"
+                    />
+                  </div>
+
+                  {/* Table View or Plain Text Body */}
+                  {isEODTable && viewMode === 'table' && scheduleData ? (
+                    <EODTablePreview
+                      scheduleData={scheduleData}
+                      user={currentUser}
+                      onUpdateSchedule={handleInlineScheduleEdit}
+                    />
+                  ) : (
+                    <div>
+                      <label className="text-xs font-bold text-slate-700 block mb-1">Email Body:</label>
+                      <textarea
+                        value={body}
+                        onChange={(e) => setBody(e.target.value)}
+                        rows={13}
+                        placeholder="Speak into the Voice Chat Box on the left or write your draft here..."
+                        className="w-full bg-slate-50/70 border border-slate-300 focus:bg-white focus:border-[#0078d4] focus:ring-2 focus:ring-[#0078d4]/15 rounded-xl p-4 text-xs sm:text-sm text-slate-900 placeholder-slate-400 focus:outline-none resize-y font-sans leading-relaxed"
+                      />
+                    </div>
+                  )}
+
+                  {/* Attachments & Clear */}
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-2 border-t border-slate-200">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <label className="cursor-pointer px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 border border-slate-300 text-xs font-semibold text-slate-700 flex items-center space-x-1.5 transition-colors">
+                        <Paperclip className="w-3.5 h-3.5 text-[#0078d4]" />
+                        <span>Attach File</span>
+                        <input type="file" onChange={handleFileUpload} className="hidden" />
+                      </label>
+
+                      {attachments.map((att) => (
+                        <div
+                          key={att.id}
+                          className="flex items-center space-x-1.5 px-2.5 py-1 rounded-lg bg-slate-100 border border-slate-200 text-xs text-slate-800"
+                        >
+                          <span className="truncate max-w-[140px]">{att.original_name}</span>
+                          <button
+                            type="button"
+                            onClick={() => setAttachments((prev) => prev.filter((a) => a.id !== att.id))}
+                            className="text-slate-400 hover:text-rose-600"
+                          >
+                            <X className="w-3 h-3" />
+                          </button>
+                        </div>
+                      ))}
+                    </div>
+
+                    <button
+                      type="button"
+                      onClick={handleClearAll}
+                      className="text-xs font-semibold text-slate-500 hover:text-rose-600 transition-colors flex items-center space-x-1"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                      <span>Clear Draft</span>
+                    </button>
+                  </div>
+
+                  {/* 5 Outlook Dispatch Actions */}
+                  <div className="pt-3 border-t border-slate-200 grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-5 gap-2.5">
+                    <button
+                      type="button"
+                      onClick={handleSaveDraft}
+                      disabled={isSavingDraft || (!subject && !body)}
+                      className="w-full flex items-center justify-center space-x-1.5 px-3 py-2.5 rounded-xl bg-slate-50 hover:bg-slate-100 border border-slate-300 text-xs font-bold text-slate-800 transition-all disabled:opacity-50"
+                    >
+                      <FileText className="w-3.5 h-3.5 text-[#0078d4]" />
+                      <span>{isSavingDraft ? 'Saving...' : '1. Add Draft'}</span>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => setScheduleModalOpen(true)}
+                      disabled={selectedTo.length === 0}
+                      className="w-full flex items-center justify-center space-x-1.5 px-3 py-2.5 rounded-xl bg-amber-50 hover:bg-amber-100 border border-amber-300 text-xs font-bold text-amber-950 transition-all disabled:opacity-50"
+                    >
+                      <Clock className="w-3.5 h-3.5 text-amber-600" />
+                      <span>2. Schedule</span>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={handleSendDirect}
+                      disabled={isSending || selectedTo.length === 0}
+                      className="w-full flex items-center justify-center space-x-1.5 px-3 py-2.5 rounded-xl bg-[#0078d4] hover:bg-[#106ebe] text-white text-xs font-bold shadow-sm transition-all disabled:opacity-50"
+                    >
+                      <Send className="w-3.5 h-3.5" />
+                      <span>{isSending ? 'Sending...' : '3. Send Now'}</span>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={handleOpenInChromeOutlook}
+                      className="w-full flex items-center justify-center space-x-1.5 px-3 py-2.5 rounded-xl bg-blue-50 hover:bg-blue-100 border border-[#0078d4] text-xs font-bold text-[#0078d4] transition-all"
+                      title="Opens Chrome Outlook and copies Nexora table for Ctrl+V"
+                    >
+                      <Globe className="w-3.5 h-3.5" />
+                      <span>4. Web Outlook</span>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={handleDownloadEmlDraft}
+                      className="w-full flex items-center justify-center space-x-1.5 px-3 py-2.5 rounded-xl bg-emerald-50 hover:bg-emerald-100 border border-emerald-400 text-xs font-bold text-emerald-900 transition-all"
+                      title="Download .eml file with HTML table"
+                    >
+                      <Download className="w-3.5 h-3.5 text-emerald-700" />
+                      <span>5. .eml File</span>
+                    </button>
+                  </div>
+                </div>
+              )}
+            </section>
           </div>
-
-          {/* The 5 Core Dispatch Actions */}
-          <div className="pt-4 border-t border-slate-200 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
-            
-            {/* Option 1: Save to Real Outlook Draft */}
-            <button
-              type="button"
-              onClick={handleSaveDraft}
-              disabled={isSavingDraft || (!subject && !body)}
-              className="w-full flex items-center justify-center space-x-2 px-3 py-3 rounded-xl bg-slate-50 hover:bg-slate-100 border border-slate-300 text-xs font-bold text-slate-800 transition-all shadow-xs hover:shadow-sm disabled:opacity-50"
-            >
-              <FileText className="w-4 h-4 text-[#0078d4]" />
-              <span>{isSavingDraft ? 'Saving Draft...' : '1. Add to Draft'}</span>
-            </button>
-
-            {/* Option 2: Schedule Timer (6:30 PM) */}
-            <button
-              type="button"
-              onClick={() => setScheduleModalOpen(true)}
-              disabled={selectedTo.length === 0}
-              className="w-full flex items-center justify-center space-x-2 px-3 py-3 rounded-xl bg-amber-50 hover:bg-amber-100 border border-amber-300 text-xs font-bold text-amber-950 transition-all shadow-xs hover:shadow-sm disabled:opacity-50"
-            >
-              <Clock className="w-4 h-4 text-amber-600" />
-              <span>2. Schedule at 6:30 PM</span>
-            </button>
-
-            {/* Option 3: Send Directly via Outlook */}
-            <button
-              type="button"
-              onClick={handleSendDirect}
-              disabled={isSending || selectedTo.length === 0}
-              className="w-full flex items-center justify-center space-x-2 px-3 py-3 rounded-xl bg-[#0078d4] hover:bg-[#106ebe] text-white text-xs font-bold shadow-sm hover:shadow-md transition-all disabled:opacity-50 active:scale-[0.98]"
-            >
-              <Send className="w-4 h-4" />
-              <span>{isSending ? 'Sending via Outlook...' : '3. Send Now'}</span>
-            </button>
-
-            {/* Option 4: Open in Chrome Outlook Web */}
-            <button
-              type="button"
-              onClick={handleOpenInChromeOutlook}
-              className="w-full flex items-center justify-center space-x-2 px-3 py-3 rounded-xl bg-blue-50/80 hover:bg-blue-100 border-2 border-[#0078d4] text-xs font-bold text-[#0078d4] transition-all shadow-xs hover:shadow-sm"
-              title="Open directly in Chrome Outlook and copy table to clipboard for Ctrl+V"
-            >
-              <Globe className="w-4 h-4 text-[#0078d4]" />
-              <span>4. Open Chrome Outlook</span>
-            </button>
-
-            {/* Option 5: Open in Native Outlook App (.eml draft with HTML table) */}
-            <button
-              type="button"
-              onClick={handleDownloadEmlDraft}
-              className="w-full flex items-center justify-center space-x-2 px-3 py-3 rounded-xl bg-emerald-50 hover:bg-emerald-100 border border-emerald-400 text-xs font-bold text-emerald-900 transition-all shadow-xs hover:shadow-sm"
-              title="Opens natively in Microsoft Outlook with the exact HTML table already rendered inside the email!"
-            >
-              <Download className="w-4 h-4 text-emerald-700" />
-              <span>5. Open in Outlook (.eml)</span>
-            </button>
-
-          </div>
-
-        </section>
-
+        </div>
       </main>
 
       {/* Floating Toast Notification */}
       {toast && (
-        <div className="fixed bottom-6 right-6 z-50 max-w-md animate-in slide-in-from-bottom-5 duration-200">
-          <div className={`p-4 rounded-xl shadow-2xl border flex items-start space-x-3 bg-white ${
-            toast.type === 'success' ? 'border-emerald-300 text-emerald-900' :
-            toast.type === 'error' ? 'border-red-300 text-red-900' :
-            'border-blue-300 text-blue-900'
-          }`}>
+        <div className="fixed bottom-6 right-6 z-50 max-w-md">
+          <div
+            className={`p-4 rounded-xl shadow-2xl border flex items-start space-x-3 bg-white ${
+              toast.type === 'success'
+                ? 'border-emerald-300 text-emerald-900'
+                : toast.type === 'error'
+                ? 'border-rose-300 text-rose-900'
+                : 'border-blue-300 text-blue-900'
+            }`}
+          >
             {toast.type === 'success' && <CheckCircle2 className="w-5 h-5 text-emerald-600 flex-shrink-0 mt-0.5" />}
-            {toast.type === 'error' && <AlertCircle className="w-5 h-5 text-red-600 flex-shrink-0 mt-0.5" />}
+            {toast.type === 'error' && <AlertCircle className="w-5 h-5 text-rose-600 flex-shrink-0 mt-0.5" />}
             {toast.type === 'info' && <Globe className="w-5 h-5 text-[#0078d4] flex-shrink-0 mt-0.5" />}
 
             <div className="flex-1 pr-2">
@@ -1173,7 +1244,6 @@ export default function App() {
         onRefresh={refreshMailbox}
       />
 
-      {/* Weekly Task Schedule Chart & Prasanna Mam Email Hub */}
       <WeeklyTaskChartModal
         isOpen={weeklyChartModalOpen}
         onClose={() => setWeeklyChartModalOpen(false)}
@@ -1183,7 +1253,6 @@ export default function App() {
         initialTab={weeklyChartInitialTab}
       />
 
-      {/* Chrome Outlook Helper Guidance Modal */}
       <OutlookHelperModal
         isOpen={outlookHelperOpen}
         onClose={() => setOutlookHelperOpen(false)}
@@ -1194,7 +1263,6 @@ export default function App() {
         plainTextContent={body}
         webOutlookUrl={webOutlookUrl}
       />
-
     </div>
   );
 }

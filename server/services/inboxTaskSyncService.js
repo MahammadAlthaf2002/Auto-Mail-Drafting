@@ -39,18 +39,22 @@ class InboxTaskSyncService {
   }
 
   /**
-   * Intelligently detects the topic/curriculum category name (e.g. JavaScript, React, Node.js, HTML/CSS).
+   * Resolves project/topic header label. Replaces React/JavaScript training headers with Nexora.
    */
-  detectTopicCategory(topics = [], defaultName = 'Topics Covered') {
-    const combined = (Array.isArray(topics) ? topics.join(' ') : String(topics || '')).toLowerCase();
-    if (combined.includes('javascript') || combined.includes('js ') || combined.includes('es6') || combined.includes('closure') || combined.includes('scope') || combined.includes('variable') || combined.includes('hoisting') || combined.includes('operator') || combined.includes('dom') || combined.includes('event loop') || combined.includes('callback') || combined.includes('promise')) return 'JavaScript';
-    if (combined.includes('react') || combined.includes('jsx') || combined.includes('hook') || combined.includes('redux')) return 'React';
-    if (combined.includes('node') || combined.includes('express')) return 'Node.js';
-    if (combined.includes('html') || combined.includes('css') || combined.includes('tailwind') || combined.includes('flexbox')) return 'HTML/CSS';
-    if (combined.includes('python')) return 'Python';
-    if (combined.includes('angular')) return 'Angular';
-    if (combined.includes('vue')) return 'Vue';
-    return defaultName;
+  resolveProjectTopicTitle(category) {
+    if (!category) return 'Nexora';
+    const low = String(category).trim().toLowerCase();
+    if (low === 'react' || low === 'react js' || low === 'reactjs' || low === 'javascript' || low === 'js' || low === 'topics covered' || low === 'general') {
+      return 'Nexora';
+    }
+    return category;
+  }
+
+  /**
+   * Returns active project label (Nexora).
+   */
+  detectTopicCategory(topics = [], defaultName = 'Nexora') {
+    return 'Nexora';
   }
 
   /**
@@ -628,15 +632,15 @@ class InboxTaskSyncService {
 
     const plannedTodayTopics = data.plannedToday?.topics || data.plannedToday?.react || [];
     const plannedTodayTasks = data.plannedToday?.tasks || [];
-    const topicTitle = data.topicCategory || this.detectTopicCategory(plannedTodayTopics) || 'Topics Covered';
+    const topicTitle = this.resolveProjectTopicTitle(data.topicCategory);
 
     const completedTodayTopics = data.completedToday?.topics || data.completedToday?.react || [];
     const completedTodayTasks = data.completedToday?.tasks || [];
 
-    const isNextDayNA = data.plannedNextDay?.isNA || (!data.plannedNextDay?.topics?.length && !data.plannedNextDay?.react?.length);
+    const isNextDayNA = data.plannedNextDay?.isNA || (!data.plannedNextDay?.topics?.length && !data.plannedNextDay?.tasks?.length && !data.plannedNextDay?.react?.length);
     const nextDayTopics = data.plannedNextDay?.topics || data.plannedNextDay?.react || [];
     const nextDayTasks = data.plannedNextDay?.tasks || [];
-    const nextDayTopicTitle = data.plannedNextDay?.topicCategory || this.detectTopicCategory(nextDayTopics) || topicTitle;
+    const nextDayTopicTitle = this.resolveProjectTopicTitle(data.plannedNextDay?.topicCategory || topicTitle);
 
     // Planned Next Day: If isNA or empty, render clean N/A
     const nextDayDisplay = isNextDayNA
@@ -713,15 +717,15 @@ class InboxTaskSyncService {
 
     const plannedTodayTopics = data.plannedToday?.topics || data.plannedToday?.react || [];
     const plannedTodayTasks = data.plannedToday?.tasks || [];
-    const topicTitle = data.topicCategory || this.detectTopicCategory(plannedTodayTopics) || 'Topics Covered';
+    const topicTitle = this.resolveProjectTopicTitle(data.topicCategory);
 
     const completedTodayTopics = data.completedToday?.topics || data.completedToday?.react || [];
     const completedTodayTasks = data.completedToday?.tasks || [];
 
-    const isNextDayNA = data.plannedNextDay?.isNA || (!data.plannedNextDay?.topics?.length && !data.plannedNextDay?.react?.length);
+    const isNextDayNA = data.plannedNextDay?.isNA || (!data.plannedNextDay?.topics?.length && !data.plannedNextDay?.tasks?.length && !data.plannedNextDay?.react?.length);
     const nextDayTopics = data.plannedNextDay?.topics || data.plannedNextDay?.react || [];
     const nextDayTasks = data.plannedNextDay?.tasks || [];
-    const nextDayTopicTitle = data.plannedNextDay?.topicCategory || this.detectTopicCategory(nextDayTopics) || topicTitle;
+    const nextDayTopicTitle = this.resolveProjectTopicTitle(data.plannedNextDay?.topicCategory || topicTitle);
 
     const nextDayText = isNextDayNA
       ? '  N/A'

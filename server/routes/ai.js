@@ -8,7 +8,7 @@ const { v4: uuidv4 } = require('uuid');
 router.post('/generate', async (req, res) => {
   try {
     const userId = req.headers['x-user-id'] || 'usr-althaf';
-    const { prompt, tone = 'professional', attachments = [] } = req.body;
+    const { prompt, tone = 'professional', attachments = [], existingSchedule = null } = req.body;
 
     if (!prompt || !prompt.trim()) {
       return res.status(400).json({ success: false, error: 'Prompt is required' });
@@ -18,7 +18,8 @@ router.post('/generate', async (req, res) => {
       prompt,
       userId,
       tone,
-      attachments
+      attachments,
+      existingSchedule
     });
 
     // Save prompt & assistant response to chat history
