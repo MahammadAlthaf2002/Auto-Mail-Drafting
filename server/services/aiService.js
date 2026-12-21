@@ -54,17 +54,22 @@ class AIService {
       .filter((item, idx, arr) => item.length > 2 && arr.indexOf(item) === idx);
   }
 
-  buildNexoraModulesAndTasks(items = [], mode = 'planned') {
-    const list = items.filter(Boolean);
+  buildNexoraModulesAndTasks(items = [], mode = 'planned', fallbackSeeds = []) {
+    const rawList = items.filter(Boolean);
+    const seedList = fallbackSeeds.filter(Boolean);
+    const list = rawList.length > 0 ? rawList : seedList;
     if (list.length === 0) return { topics: [], tasks: [] };
 
-    const normalizeVerb = (str, targetMode) => {
-      const bare = str
-        .replace(/^(?:completed|finished|implemented|built|created|developed|integrated|fixed|tested|designed|worked\s+on|reviewed|planned\s+to)\s+/i, '')
+    const stripVerb = (str) =>
+      str
+        .replace(/^(?:completed|finished|implemented|built|created|developed|integrated|fixed|tested|designed|worked\s+on|work\s+on\s+and\s+implement|updated|reviewed|planned\s+to)\s+/i, '')
         .trim();
+
+    const normalizeVerb = (str, targetMode) => {
+      const bare = stripVerb(str);
       const lowBare = bare.charAt(0).toLowerCase() + bare.slice(1);
-      if (targetMode === 'planned') {
-        if (/^(?:develop|build|create|implement|integrate|design|fix|test|setup|configure|update|optimize|review|work)\b/i.test(str)) {
+      if (targetMode === 'planned' || targetMode === 'nextday') {
+        if (/^(?:develop|build|create|implement|integrate|design|fix|test|setup|configure|update|optimize|review|work|verify|prepare)\b/i.test(str)) {
           return str.charAt(0).toUpperCase() + str.slice(1);
         }
         return `Work on and implement ${lowBare}`;
@@ -76,20 +81,82 @@ class AIService {
     };
 
     const toModuleTopic = (str, targetMode) => {
-      const bare = str
-        .replace(/^(?:completed|finished|implemented|built|created|developed|integrated|fixed|tested|designed|worked\s+on|work\s+on\s+and\s+implement|reviewed|planned\s+to)\s+/i, '')
-        .trim();
+      const bare = stripVerb(str);
       const cleanTopic = bare.charAt(0).toUpperCase() + bare.slice(1);
-      if (targetMode === 'planned') {
+      if (targetMode === 'planned' || targetMode === 'nextday') {
         return cleanTopic.toLowerCase().includes('nexora') ? cleanTopic : `Nexora – ${cleanTopic}`;
       }
       return `Executed ${cleanTopic.charAt(0).toLowerCase() + cleanTopic.slice(1)} in Nexora`;
     };
 
-    return {
-      topics: list.map(item => toModuleTopic(item, mode)),
-      tasks: list.map(item => normalizeVerb(item, mode))
-    };
+    const topics = list.map(item => toModuleTopic(item, mode));
+    const tasks = list.map(item => normalizeVerb(item, mode));
+
+    const anchorSource = stripVerb(list[0]);
+    const anchorLower = anchorSource.charAt(0).toLowerCase() + anchorSource.slice(1);
+    const secondarySource = stripVerb(list[Math.min(1, list.length - 1)]);
+    const secondaryLower = secondarySource.charAt(0).toLowerCase() + secondarySource.slice(1);
+
+    const plannedTopicExtras = [
+      `Nexora – Component architecture & state flow for ${anchorLower}`,
+      `Nexora – API data integration & loading handling for ${secondaryLower}`,
+      `Nexora – Input validation & edge-case checks in ${anchorLower}`,
+      `Nexora – Responsive UI alignment & cross-view styling`,
+      `Nexora – Functional testing & build verification`
+    ];
+    const plannedTaskExtras = [
+      `Structure modular components and state logic for ${anchorLower}`,
+      `Connect API payloads, responses, and error fallbacks for ${secondaryLower}`,
+      `Add field validations and guard checks across ${anchorLower}`,
+      `Verify responsive layout behavior on desktop and mobile screens`,
+      `Test end-to-end user flow and verify clean updates in Nexora`
+    ];
+
+    const completedTopicExtras = [
+      `Implemented core Nexora module logic for ${anchorLower}`,
+      `Integrated API data flow and state updates for ${secondaryLower}`,
+      `Applied responsive layout styling and UI fixes for ${anchorLower}`,
+      `Validated inputs, edge cases, and error states cleanly`,
+      `Reviewed Nexora updates and verified zero runtime warnings`
+    ];
+    const completedTaskExtras = [
+      `Built and configured UI components for ${anchorLower}`,
+      `Integrated live data handling and state updates for ${secondaryLower}`,
+      `Fixed alignment, styling, and responsiveness issues across views`,
+      `Tested edge-case scenarios and input validation behaviors`,
+      `Verified clean build execution and staged Nexora progress updates`
+    ];
+
+    const nextDayTopicExtras = [
+      `Nexora – Follow-up refinements & testing for ${anchorLower}`,
+      `Nexora – Extended integration & optimization for ${secondaryLower}`,
+      `Nexora – Edge-case validation & UI polish across Nexora screens`,
+      `Nexora – Cross-module compatibility & regression checks`,
+      `Nexora – Staging readiness & code quality verification`
+    ];
+    const nextDayTaskExtras = [
+      `Continue feature refinements and UI enhancements for ${anchorLower}`,
+      `Verify dependent API endpoints and optimize data handling for ${secondaryLower}`,
+      `Address remaining UI polish items and validation edge cases`,
+      `Run end-to-end functional regression checks across active flows`,
+      `Prepare clean commits and review updates with senior leads`
+    ];
+
+    const tPool = mode === 'completed' ? completedTopicExtras : mode === 'nextday' ? nextDayTopicExtras : plannedTopicExtras;
+    const kPool = mode === 'completed' ? completedTaskExtras : mode === 'nextday' ? nextDayTaskExtras : plannedTaskExtras;
+
+    let idx = 0;
+    while (topics.length < 5 && idx < tPool.length) {
+      if (!topics.includes(tPool[idx])) topics.push(tPool[idx]);
+      idx++;
+    }
+    idx = 0;
+    while (tasks.length < 5 && idx < kPool.length) {
+      if (!tasks.includes(kPool[idx])) tasks.push(kPool[idx]);
+      idx++;
+    }
+
+    return { topics, tasks };
   }
 
   parseSpokenEODUpdate(spokenText, existingSchedule = null) {
@@ -194,7 +261,12 @@ class AIService {
 
     const plannedBuilt = this.buildNexoraModulesAndTasks(plannedItems, 'planned');
     const completedBuilt = this.buildNexoraModulesAndTasks(completedItems, 'completed');
-    const nextDayBuilt = this.buildNexoraModulesAndTasks(nextDayItems, 'planned');
+    const explicitNextDayNone = /\b(?:no\s+next\s+day|next\s+day\s+(?:none|n\/a|na|nothing)|nothing\s+(?:for\s+)?tomorrow)\b/i.test(raw);
+    const nextDaySeeds = [...(pendingItems.length > 0 ? pendingItems : []), ...plannedItems, ...completedItems];
+    const nextDayBuilt = explicitNextDayNone
+      ? { topics: [], tasks: [] }
+      : this.buildNexoraModulesAndTasks(nextDayItems, 'nextday', nextDaySeeds);
+    const isNextDayNA = explicitNextDayNone || nextDayBuilt.topics.length === 0;
 
     return {
       technology: 'Web Development',
@@ -206,7 +278,7 @@ class AIService {
       plannedToday: { topics: plannedBuilt.topics, tasks: plannedBuilt.tasks, react: plannedBuilt.topics },
       completedToday: { topics: completedBuilt.topics, tasks: completedBuilt.tasks, react: completedBuilt.topics },
       pending: pendingItems.length > 0 ? pendingItems : 'N/A',
-      plannedNextDay: nextDayItems.length === 0
+      plannedNextDay: isNextDayNA
         ? { isNA: true, nextDayName: null, topicCategory: brand, topics: [], tasks: [], react: [] }
         : { isNA: false, nextDayName: dayNames[(dow + 1) % 7], topicCategory: brand, topics: nextDayBuilt.topics, tasks: nextDayBuilt.tasks, react: nextDayBuilt.topics },
       challenges: challengeItems.length > 0 ? challengeItems : 'N/A'

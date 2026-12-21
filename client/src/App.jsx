@@ -7,7 +7,6 @@ import ScheduleModal from './components/ScheduleModal';
 import ScheduledQueueModal from './components/ScheduledQueueModal';
 import EODTablePreview from './components/EODTablePreview';
 import WeeklyTaskChartModal from './components/WeeklyTaskChartModal';
-import OutlookHelperModal from './components/OutlookHelperModal';
 import {
   defaultUser,
   defaultContacts,
@@ -32,18 +31,12 @@ import {
   Globe,
   Trash2,
   Calendar,
-  Briefcase,
   Plane,
-  CheckSquare,
   Key,
   BarChart2,
   Download,
   Users,
-  Table2,
-  SlidersHorizontal,
-  Layers,
-  ListChecks,
-  ShieldCheck
+  Table2
 } from 'lucide-react';
 
 function getTodaySubject() {
@@ -54,10 +47,76 @@ function getTodaySubject() {
   return `Daily Status Report [${dd}-${mm}-${yyyy}]`;
 }
 
+function buildCompactDeeplinkBody(body = '', scheduleData = null) {
+  if (scheduleData) {
+    const pTopics = (scheduleData.plannedToday?.topics || scheduleData.plannedToday?.react || []).slice(0, 5);
+    const pTasks = (scheduleData.plannedToday?.tasks || []).slice(0, 5);
+    const cTopics = (scheduleData.completedToday?.topics || scheduleData.completedToday?.react || []).slice(0, 5);
+    const cTasks = (scheduleData.completedToday?.tasks || []).slice(0, 5);
+    const pending = Array.isArray(scheduleData.pending) && scheduleData.pending.length > 0
+      ? scheduleData.pending.join(', ')
+      : 'N/A';
+    const challenges = Array.isArray(scheduleData.challenges) && scheduleData.challenges.length > 0
+      ? scheduleData.challenges.join(', ')
+      : 'N/A';
+    const isNextNA = scheduleData.plannedNextDay?.isNA;
+    const nTopics = (scheduleData.plannedNextDay?.topics || scheduleData.plannedNextDay?.react || []).slice(0, 5);
+    const nTasks = (scheduleData.plannedNextDay?.tasks || []).slice(0, 5);
+    const title = resolveProjectTopicTitle(scheduleData.topicCategory);
+    const fmt = (arr) => arr.map((x) => `- ${x}`).join('\n');
+
+    const lines = [
+      'Hi Nafisa Khanam Pathan mam and Prasanna Gunji Mam,',
+      'Good evening,',
+      'Please find below the task summary for today',
+      '',
+      `Technology: ${scheduleData.technology || 'Web Development'}`,
+      '',
+      `Planned Tasks (Today) - 1. ${title}:`,
+      fmt(pTopics),
+      '2. Tasks:',
+      fmt(pTasks),
+      '',
+      `Completed Tasks (Today) - 1. ${title}:`,
+      fmt(cTopics),
+      '2. Tasks:',
+      fmt(cTasks),
+      '',
+      `Pending Tasks: ${pending}`,
+      '',
+      isNextNA
+        ? 'Planned Tasks (Next Day): N/A'
+        : `Planned Tasks (Next Day) - 1. ${title}:\n${fmt(nTopics)}\n2. Tasks:\n${fmt(nTasks)}`,
+      '',
+      `Challenges / Blockers: ${challenges}`
+    ];
+    let compact = lines.join('\n');
+    while (encodeURIComponent(compact).length > 1650 && compact.length > 200) {
+      compact = compact.substring(0, compact.length - 80);
+    }
+    if (compact.length < lines.join('\n').length) {
+      compact = compact.trimEnd() + '\n...';
+    }
+    return compact;
+  }
+
+  let cleaned = (body || '')
+    .replace(/^\+[-+]+\+$/gm, '')
+    .replace(/^\|\s*/gm, '')
+    .replace(/\s*\|$/gm, '')
+    .replace(/\n{3,}/g, '\n\n')
+    .trim();
+
+  if (encodeURIComponent(cleaned).length <= 1650) return cleaned;
+  while (encodeURIComponent(cleaned).length > 1620 && cleaned.length > 200) {
+    cleaned = cleaned.substring(0, cleaned.length - 80);
+  }
+  return cleaned.trimEnd() + '...';
+}
+
 export default function App() {
   const initialNexora = getDefaultNexoraSchedule();
 
-  // Theme State (Light / Executive Dark)
   const [isDark, setIsDark] = useState(() => {
     try {
       return localStorage.getItem('mailcraft_theme') === 'dark';
@@ -94,11 +153,9 @@ export default function App() {
     return defaultWeeklyDays;
   });
 
-  // Voice & Chat Messages
   const [chatMessages, setChatMessages] = useState([]);
 
   // Email Composer States
-  const [tone, setTone] = useState('professional');
   const [subject, setSubject] = useState(getTodaySubject());
   const [scheduleData, setScheduleData] = useState(initialNexora);
   const [htmlBody, setHtmlBody] = useState(() => generateClientHtmlTable(initialNexora));
@@ -122,16 +179,13 @@ export default function App() {
   const [scheduleModalOpen, setScheduleModalOpen] = useState(false);
   const [scheduledQueueOpen, setScheduledQueueOpen] = useState(false);
   const [weeklyChartModalOpen, setWeeklyChartModalOpen] = useState(false);
-  const [weeklyChartInitialTab, setWeeklyChartInitialTab] = useState('chart');
-  const [outlookHelperOpen, setOutlookHelperOpen] = useState(false);
-  const [webOutlookUrl, setWebOutlookUrl] = useState('');
 
   // Toast
   const [toast, setToast] = useState(null);
 
   const showToast = (message, type = 'success', subtitle = null) => {
     setToast({ message, type, subtitle });
-    setTimeout(() => setToast(null), 7000);
+    setTimeout(() => setToast(null), 6000);
   };
 
   useEffect(() => {
@@ -191,11 +245,10 @@ export default function App() {
     setBody(generateClientTextFormat(updatedSchedule));
   };
 
-  // Core Voice / Chat Box Analyzer & Draft Generator
   const handleVoiceOrChatAnalyze = async (spokenOrTypedText, meta = {}) => {
     const cleanInput = (spokenOrTypedText || '').trim();
     if (!cleanInput) {
-      showToast('Please speak or type your task update first', 'error');
+      showToast('Please speak or type your update first', 'error');
       return;
     }
 
@@ -203,9 +256,7 @@ export default function App() {
       id: `u-${Date.now()}`,
       role: 'user',
       content: cleanInput,
-      source: meta.source || 'text',
-      audioUrl: meta.audioUrl || null,
-      durationSec: meta.durationSec || 0
+      source: meta.source || 'text'
     };
     setChatMessages((prev) => [...prev, userMsg]);
     setIsGenerating(true);
@@ -222,7 +273,7 @@ export default function App() {
           },
           body: JSON.stringify({
             prompt: cleanInput,
-            tone,
+            tone: 'professional',
             attachments,
             existingSchedule: isEODTable ? scheduleData : null
           })
@@ -244,7 +295,7 @@ export default function App() {
         if (dayOfWeek === 0 || dayOfWeek === 6) dayOfWeek = 1;
         data = generateClientDraft(
           cleanInput,
-          tone,
+          'professional',
           dayOfWeek,
           weeklySchedule,
           isEODTable ? scheduleData : null
@@ -282,43 +333,33 @@ export default function App() {
 
         const plannedCount = normalizedSchedule?.plannedToday?.tasks?.length || 0;
         const completedCount = normalizedSchedule?.completedToday?.tasks?.length || 0;
-        const projectLabel = normalizedSchedule?.topicCategory || 'Nexora';
+        const nextDayCount = normalizedSchedule?.plannedNextDay?.tasks?.length || 0;
 
-        const assistantMsg = {
-          id: `a-${Date.now()}`,
-          role: 'assistant',
-          content: data.draft.isEODTable
-            ? `Analyzed your ${meta.source === 'voice' ? 'voice note' : 'message'} and updated the ${projectLabel} EOD table with ${plannedCount} planned and ${completedCount} completed task points.`
-            : `Prepared draft "${data.draft.subject}" and matched ${data.draft.suggestedTo?.length || 0} TO and ${data.draft.suggestedCc?.length || 0} CC recipients.`,
-          summary: data.draft.isEODTable
-            ? {
-                project: projectLabel,
-                plannedCount,
-                completedCount
-              }
-            : null
-        };
-        setChatMessages((prev) => [...prev, assistantMsg]);
+        setChatMessages((prev) => [
+          ...prev,
+          {
+            id: `a-${Date.now()}`,
+            role: 'assistant',
+            content: data.draft.isEODTable
+              ? `Updated Nexora EOD Table (${plannedCount} Planned, ${completedCount} Completed, ${nextDayCount} Next Day points).`
+              : `Prepared "${data.draft.subject}".`
+          }
+        ]);
 
         showToast(
-          data.draft.isEODTable ? `${projectLabel} EOD Table Updated!` : 'Email Draft Generated!',
-          'success',
-          data.draft.isEODTable
-            ? `Updated 1. ${projectLabel}: & 2.Tasks: for Planned (${plannedCount}) & Completed (${completedCount}) rows.`
-            : 'Auto-filled subject, body, and recipients.'
+          data.draft.isEODTable ? 'Nexora EOD Table Updated!' : 'Email Draft Generated!'
         );
       } else {
         showToast(data?.error || 'Failed to analyze input', 'error');
       }
     } catch (err) {
-      console.error('Error analyzing voice/chat input:', err);
+      console.error('Error analyzing input:', err);
       showToast('Error analyzing input', 'error');
     } finally {
       setIsGenerating(false);
     }
   };
 
-  // 1-Click Quick Actions
   const handleQuickCategory = (type) => {
     if (type === 'leave') {
       handleVoiceOrChatAnalyze(
@@ -337,17 +378,7 @@ export default function App() {
       const prasanna = allContacts.find((c) => c.email.includes('prasanna')) || defaultContacts[0];
       const nafisa = allContacts.find((c) => c.email.includes('nafisa')) || defaultContacts[1];
       setSelectedTo([prasanna, nafisa]);
-      showToast('Nexora Project EOD Table Ready', 'success', 'Speak into the mic to populate today’s tasks.');
-    } else if (type === 'project') {
-      handleVoiceOrChatAnalyze(
-        'Draft project recommendation: proposed architectural performance upgrades to reduce API latency and enhance staging reliability for Nexora Q4 release.',
-        { source: 'preset' }
-      );
-    } else if (type === 'qa') {
-      handleVoiceOrChatAnalyze(
-        'Draft sprint release: Nexora staging build v2.4 deployed for QA regression testing. Sign-off requested by noon tomorrow.',
-        { source: 'preset' }
-      );
+      showToast('Nexora EOD Table loaded');
     }
   };
 
@@ -360,11 +391,7 @@ export default function App() {
       });
       const data = await res.json();
       if (data.success) {
-        showToast(
-          `Synced: ${data.sheet?.title || 'Inbox Tasks'}!`,
-          'success',
-          `Loaded from ${data.syncSource}.`
-        );
+        showToast(`Synced: ${data.sheet?.title || 'Inbox Tasks'}`);
       } else {
         showToast(data.error || 'Could not sync inbox tasks', 'error');
       }
@@ -394,18 +421,9 @@ export default function App() {
       schedule.topicCategory = resolveProjectTopicTitle(schedule.topicCategory);
       schedule.nextDayTopicCategory = resolveProjectTopicTitle(schedule.nextDayTopicCategory);
 
-      const htmlTable = generateClientHtmlTable(schedule);
-      const bodyText = generateClientTextFormat(schedule);
-
-      fetch('/api/emails/set-active-eod-day', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ dayNumber })
-      }).catch(() => {});
-
       setScheduleData(schedule);
-      setHtmlBody(htmlTable);
-      setBody(bodyText);
+      setHtmlBody(generateClientHtmlTable(schedule));
+      setBody(generateClientTextFormat(schedule));
       setIsEODTable(true);
       setViewMode('table');
       setWorkspaceTab('composer');
@@ -415,12 +433,8 @@ export default function App() {
       const nafisa = allContacts.find((c) => c.email.includes('nafisa')) || defaultContacts[1];
       setSelectedTo([prasanna, nafisa]);
 
-      showToast(
-        `Loaded Day ${dayNumber} (${schedule?.activeDayName || 'Workday'}) into Nexora Table!`,
-        'success'
-      );
+      showToast(`Loaded Day ${dayNumber} into Nexora Table`);
     } catch (err) {
-      console.error('Error selecting day for EOD:', err);
       showToast('Error setting active day for EOD', 'error');
     }
   };
@@ -460,19 +474,9 @@ export default function App() {
       } catch (netErr) {}
 
       if (data && data.success) {
-        if (data.result?.realDraftCreated) {
-          showToast(
-            'Saved into your Real Outlook Drafts!',
-            'success',
-            'Synchronized directly to your Outlook account.'
-          );
-        } else {
-          showToast(
-            'Draft saved in MailCraft',
-            'info',
-            'Connect your real Outlook account above to sync into Outlook Drafts.'
-          );
-        }
+        showToast(
+          data.result?.realDraftCreated ? 'Saved into Real Outlook Drafts!' : 'Draft saved in MailCraft'
+        );
         refreshMailbox();
       } else {
         const newDraft = {
@@ -489,7 +493,7 @@ export default function App() {
           draftsList.unshift(newDraft);
           localStorage.setItem('mailcraft_saved_drafts', JSON.stringify(draftsList.slice(0, 30)));
         } catch (e) {}
-        showToast('Draft saved locally!', 'success', 'Preserved in browser storage.');
+        showToast('Draft saved locally');
       }
     } catch (err) {
       showToast('Error saving draft', 'error');
@@ -528,11 +532,7 @@ export default function App() {
           hour: '2-digit',
           minute: '2-digit'
         });
-        showToast(
-          `Email scheduled for ${timeStr}!`,
-          'success',
-          `Background timer will automatically dispatch it at ${timeStr}.`
-        );
+        showToast(`Email scheduled for ${timeStr}`);
         refreshMailbox();
       } else {
         showToast(data.error || 'Failed to schedule email', 'error');
@@ -572,19 +572,11 @@ export default function App() {
 
       const data = await res.json();
       if (data.success) {
-        if (data.result.realEmailSent) {
-          showToast(
-            `Email delivered from ${data.result.from}!`,
-            'success',
-            `Dispatched to ${data.result.deliveredToCount} recipients.`
-          );
-        } else {
-          showToast(
-            'Email processed in MailCraft',
-            'info',
-            'Log in with your Outlook account above to send to live mailboxes.'
-          );
-        }
+        showToast(
+          data.result.realEmailSent
+            ? `Email sent from ${data.result.from}!`
+            : 'Email processed (Connect Outlook credentials above to send live)'
+        );
         refreshMailbox();
       } else {
         showToast(data.error || 'Failed to send email via Outlook', 'error');
@@ -596,7 +588,9 @@ export default function App() {
     }
   };
 
+  // Direct Web Outlook Redirect with Clipboard Table + Actual Nexora Body
   const handleOpenInChromeOutlook = async () => {
+    // 1. Copy formatted HTML table to clipboard so user can also Ctrl+V rich bordered table
     try {
       const container = document.getElementById('eod-table-container');
       const richHtml = container ? container.innerHTML : htmlBody;
@@ -618,8 +612,10 @@ export default function App() {
       console.warn('Clipboard write error:', clipErr);
     }
 
+    // 2. Get direct Graph draft webLink (with rich HTML table) or Outlook compose deeplink (with actual Nexora text)
     try {
       let url = '';
+      let isGraphDraft = false;
       try {
         const res = await fetch('/api/emails/web-outlook-link', {
           method: 'POST',
@@ -631,33 +627,48 @@ export default function App() {
             toRecipients: selectedTo,
             ccRecipients: selectedCc,
             subject,
-            body
+            body,
+            htmlBody,
+            scheduleData
           })
         });
         if (res && res.ok) {
           const data = await res.json().catch(() => null);
-          if (data && data.success && data.url) url = data.url;
+          if (data && data.success && data.url) {
+            url = data.url;
+            isGraphDraft = Boolean(data.isGraphDraft);
+          }
         }
       } catch (e) {}
 
       if (!url) {
         const toParam = selectedTo.map((c) => c.email).join(';');
         const ccParam = selectedCc.map((c) => c.email).join(';');
-        const baseUrl = 'https://outlook.office.com/mail/deeplink/compose';
+        const baseUrl =
+          currentUser?.outlook_type === 'personal'
+            ? 'https://outlook.live.com/mail/0/deeplink/compose'
+            : 'https://outlook.office.com/mail/deeplink/compose';
+        const compactBody = buildCompactDeeplinkBody(body, scheduleData);
         const parts = [];
         if (toParam) parts.push(`to=${encodeURIComponent(toParam)}`);
         if (ccParam) parts.push(`cc=${encodeURIComponent(ccParam)}`);
         if (subject) parts.push(`subject=${encodeURIComponent(subject)}`);
-        if (body) parts.push(`body=${encodeURIComponent(body.substring(0, 1000))}`);
+        if (compactBody) parts.push(`body=${encodeURIComponent(compactBody)}`);
         url = `${baseUrl}?${parts.join('&')}`;
       }
 
-      setWebOutlookUrl(url);
-      window.open(url, '_blank');
-      setOutlookHelperOpen(true);
-      showToast('Opened in Chrome Outlook! Press Ctrl+V to paste the Nexora table.', 'success');
+      window.open(url, '_blank', 'noopener,noreferrer');
+      showToast(
+        isGraphDraft
+          ? 'Opened Web Outlook with your full HTML table draft!'
+          : 'Redirected to Web Outlook with your Nexora text!',
+        'success',
+        isGraphDraft
+          ? 'Draft opened directly in Outlook Web.'
+          : 'Your formatted bordered table is also copied to clipboard (press Ctrl+V inside Outlook if you want bordered table styling).'
+      );
     } catch (err) {
-      showToast('Could not open Chrome Outlook tab', 'error');
+      showToast('Could not open Web Outlook', 'error');
     }
   };
 
@@ -732,7 +743,7 @@ export default function App() {
         document.body.removeChild(a);
       }
 
-      showToast('Downloaded .eml draft! Opens in Outlook with the table rendered.', 'success');
+      showToast('Downloaded .eml draft');
     } catch (err) {
       showToast('Error downloading Outlook draft', 'error');
     }
@@ -752,7 +763,7 @@ export default function App() {
         const data = await res.json();
         if (data.success && data.attachment) {
           setAttachments((prev) => [...prev, data.attachment]);
-          showToast(`Attached file: ${data.attachment.original_name}`, 'info');
+          showToast(`Attached: ${data.attachment.original_name}`, 'info');
         }
       } catch (err) {
         showToast('Error uploading attachment', 'error');
@@ -782,14 +793,9 @@ export default function App() {
   };
 
   const isConnected = Boolean(currentUser?.outlook_connected && currentUser?.outlook_email);
-  const plannedCount = scheduleData?.plannedToday?.tasks?.length || 0;
-  const completedCount = scheduleData?.completedToday?.tasks?.length || 0;
-  const pendingCount = Array.isArray(scheduleData?.pending) ? scheduleData.pending.length : 0;
-  const blockerCount = Array.isArray(scheduleData?.challenges) ? scheduleData.challenges.length : 0;
 
   return (
     <div className="min-h-screen bg-slate-100 dark:bg-slate-950 text-slate-900 dark:text-slate-100 flex flex-col font-sans selection:bg-[#0078d4] selection:text-white transition-colors">
-      {/* Top Bar */}
       <SimpleNavbar
         currentUser={currentUser}
         allUsers={allUsers}
@@ -801,164 +807,53 @@ export default function App() {
         onToggleTheme={() => setIsDark((prev) => !prev)}
       />
 
-      {/* Full-Width Advanced Command Workspace */}
-      <main className="flex-1 max-w-[1440px] w-full mx-auto px-4 sm:px-6 lg:px-8 py-5 space-y-4">
-        {/* Outlook Connection Banner if disconnected */}
+      <main className="flex-1 max-w-[1400px] w-full mx-auto px-4 sm:px-6 lg:px-8 py-5 space-y-4">
         {!isConnected && (
-          <div className="p-3.5 rounded-xl bg-white dark:bg-slate-900 border border-blue-200 dark:border-blue-900 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
-            <div className="flex items-center space-x-3">
-              <div className="w-8 h-8 rounded-lg bg-blue-50 dark:bg-blue-950 text-[#0078d4] dark:text-sky-400 flex items-center justify-center flex-shrink-0 border border-blue-100 dark:border-blue-900">
-                <Key className="w-4 h-4" />
-              </div>
-              <div>
-                <p className="font-bold text-slate-900 dark:text-white">Real Outlook Account Not Connected</p>
-                <p className="text-slate-600 dark:text-slate-400">
-                  Connect your Microsoft 365 account to save drafts and dispatch directly.
-                </p>
-              </div>
+          <div className="p-3 rounded-xl bg-white dark:bg-slate-900 border border-blue-200 dark:border-blue-900 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
+            <div className="flex items-center space-x-2.5">
+              <Key className="w-4 h-4 text-[#0078d4] dark:text-sky-400 flex-shrink-0" />
+              <p className="text-slate-700 dark:text-slate-300">
+                Connect your Microsoft 365 account to open rich HTML drafts and send directly from Outlook.
+              </p>
             </div>
             <button
               onClick={() => setConnectModalOpen(true)}
-              className="px-4 py-2 rounded-lg bg-[#0078d4] hover:bg-[#106ebe] text-white font-bold whitespace-nowrap shadow-sm transition-colors"
+              className="px-3.5 py-1.5 rounded-lg bg-[#0078d4] hover:bg-[#106ebe] text-white font-bold whitespace-nowrap"
             >
               Connect Real Outlook
             </button>
           </div>
         )}
 
-        {/* Executive KPI / Project Overview Strip */}
-        <section className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-          <div className="p-3.5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 shadow-sm flex items-center space-x-3">
-            <div className="w-10 h-10 rounded-xl bg-blue-50 dark:bg-blue-950/60 border border-blue-100 dark:border-blue-900 flex items-center justify-center text-[#0078d4] dark:text-sky-400">
-              <Layers className="w-5 h-5" />
-            </div>
-            <div>
-              <p className="text-[11px] font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider">
-                Active Project
-              </p>
-              <p className="text-sm font-extrabold text-slate-900 dark:text-white">
-                {resolveProjectTopicTitle(scheduleData?.topicCategory)} ({scheduleData?.activeDayName || 'Today'})
-              </p>
-            </div>
-          </div>
-
-          <div className="p-3.5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 shadow-sm flex items-center space-x-3">
-            <div className="w-10 h-10 rounded-xl bg-indigo-50 dark:bg-indigo-950/60 border border-indigo-100 dark:border-indigo-900 flex items-center justify-center text-indigo-600 dark:text-indigo-400">
-              <ListChecks className="w-5 h-5" />
-            </div>
-            <div>
-              <p className="text-[11px] font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider">
-                Planned Tasks
-              </p>
-              <p className="text-sm font-extrabold text-slate-900 dark:text-white">
-                {plannedCount} {plannedCount === 1 ? 'Item' : 'Items'} Scheduled
-              </p>
-            </div>
-          </div>
-
-          <div className="p-3.5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 shadow-sm flex items-center space-x-3">
-            <div className="w-10 h-10 rounded-xl bg-emerald-50 dark:bg-emerald-950/60 border border-emerald-100 dark:border-emerald-900 flex items-center justify-center text-emerald-600 dark:text-emerald-400">
-              <CheckCircle2 className="w-5 h-5" />
-            </div>
-            <div>
-              <p className="text-[11px] font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider">
-                Completed Tasks
-              </p>
-              <p className="text-sm font-extrabold text-slate-900 dark:text-white">
-                {completedCount} {completedCount === 1 ? 'Item' : 'Items'} Verified
-              </p>
-            </div>
-          </div>
-
-          <div className="p-3.5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 shadow-sm flex items-center space-x-3">
-            <div className="w-10 h-10 rounded-xl bg-amber-50 dark:bg-amber-950/60 border border-amber-100 dark:border-amber-900 flex items-center justify-center text-amber-600 dark:text-amber-400">
-              <ShieldCheck className="w-5 h-5" />
-            </div>
-            <div>
-              <p className="text-[11px] font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider">
-                Pending &amp; Blockers
-              </p>
-              <p className="text-sm font-extrabold text-slate-900 dark:text-white">
-                {pendingCount === 0 && blockerCount === 0
-                  ? 'Clear (N/A)'
-                  : `${pendingCount} Pending • ${blockerCount} Blockers`}
-              </p>
-            </div>
-          </div>
-        </section>
-
-        {/* Executive Quick Command Strip */}
-        <section className="bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 rounded-2xl p-3.5 shadow-sm flex flex-col xl:flex-row xl:items-center justify-between gap-3">
+        {/* Simple Top Action Bar */}
+        <section className="flex flex-wrap items-center justify-between gap-2 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl px-4 py-2.5 shadow-sm">
           <div className="flex flex-wrap items-center gap-2">
             <button
               type="button"
               onClick={() => handleQuickCategory('eod')}
-              className="px-3.5 py-2 rounded-xl bg-gradient-to-r from-[#0078d4] to-indigo-600 hover:from-[#106ebe] hover:to-indigo-700 text-white text-xs font-bold flex items-center space-x-1.5 shadow-sm hover:shadow transition-all"
+              className="px-3.5 py-1.5 rounded-xl bg-[#0078d4] hover:bg-[#106ebe] text-white text-xs font-bold flex items-center space-x-1.5 transition-colors"
             >
               <Calendar className="w-3.5 h-3.5" />
-              <span>Nexora Daily EOD</span>
+              <span>Nexora EOD</span>
             </button>
 
             <button
               type="button"
               onClick={() => handleQuickCategory('leave')}
-              className="px-3.5 py-2 rounded-xl bg-blue-50 dark:bg-blue-950/50 hover:bg-blue-100 dark:hover:bg-blue-900/60 border border-blue-200 dark:border-blue-800 text-[#0078d4] dark:text-sky-300 text-xs font-bold flex items-center space-x-1.5 transition-colors"
+              className="px-3.5 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-blue-50 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-xs font-bold flex items-center space-x-1.5 transition-colors"
             >
-              <Plane className="w-3.5 h-3.5" />
-              <span>Apply for Leave</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => handleQuickCategory('project')}
-              className="px-3.5 py-2 rounded-xl bg-purple-50 dark:bg-purple-950/50 hover:bg-purple-100 dark:hover:bg-purple-900/60 border border-purple-200 dark:border-purple-800 text-purple-700 dark:text-purple-300 text-xs font-bold flex items-center space-x-1.5 transition-colors"
-            >
-              <Briefcase className="w-3.5 h-3.5" />
-              <span>Project Proposal</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => handleQuickCategory('qa')}
-              className="px-3.5 py-2 rounded-xl bg-emerald-50 dark:bg-emerald-950/50 hover:bg-emerald-100 dark:hover:bg-emerald-900/60 border border-emerald-200 dark:border-emerald-800 text-emerald-700 dark:text-emerald-300 text-xs font-bold flex items-center space-x-1.5 transition-colors"
-            >
-              <CheckSquare className="w-3.5 h-3.5" />
-              <span>Sprint QA Sign-Off</span>
+              <Plane className="w-3.5 h-3.5 text-[#0078d4]" />
+              <span>Apply Leave</span>
             </button>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2">
-            {/* Tone Pill */}
-            <div className="flex items-center space-x-1 bg-slate-100 dark:bg-slate-800 p-1 rounded-xl border border-slate-200 dark:border-slate-700 text-xs">
-              <span className="text-slate-500 dark:text-slate-400 px-2 font-semibold flex items-center">
-                <SlidersHorizontal className="w-3 h-3 mr-1" />
-                Tone:
-              </span>
-              {['professional', 'concise', 'executive'].map((t) => (
-                <button
-                  key={t}
-                  type="button"
-                  onClick={() => setTone(t)}
-                  className={`px-2.5 py-1 rounded-lg text-[11px] font-bold capitalize transition-all ${
-                    tone === t
-                      ? 'bg-[#0078d4] text-white shadow-sm'
-                      : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
-                  }`}
-                >
-                  {t}
-                </button>
-              ))}
-            </div>
-
+          <div className="flex items-center gap-2">
             <button
               type="button"
-              onClick={() => {
-                setWeeklyChartInitialTab('chart');
-                setWeeklyChartModalOpen(true);
-              }}
-              className="px-3 py-1.5 rounded-xl bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 font-bold text-xs flex items-center space-x-1.5 transition-colors"
+              onClick={() => setWeeklyChartModalOpen(true)}
+              className="px-3 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 font-bold text-xs flex items-center space-x-1.5 transition-colors"
             >
-              <BarChart2 className="w-3.5 h-3.5 text-[#0078d4] dark:text-sky-400" />
+              <BarChart2 className="w-3.5 h-3.5 text-[#0078d4]" />
               <span>Schedule Hub</span>
             </button>
 
@@ -966,7 +861,7 @@ export default function App() {
               type="button"
               onClick={handleSyncInbox}
               disabled={isSyncingInbox}
-              className="px-3 py-1.5 rounded-xl bg-slate-800 dark:bg-slate-700 hover:bg-slate-900 dark:hover:bg-slate-600 text-white font-bold text-xs flex items-center space-x-1.5 transition-colors disabled:opacity-50"
+              className="px-3 py-1.5 rounded-xl bg-slate-800 dark:bg-slate-700 hover:bg-slate-900 text-white font-bold text-xs flex items-center space-x-1.5 transition-colors disabled:opacity-50"
             >
               <RefreshCw className={`w-3.5 h-3.5 ${isSyncingInbox ? 'animate-spin' : ''}`} />
               <span>{isSyncingInbox ? 'Syncing...' : 'Sync Outlook'}</span>
@@ -974,77 +869,69 @@ export default function App() {
           </div>
         </section>
 
-        {/* Main Split Studio: Left Voice/AI Chat Box + Right Live Nexora EOD Table & Dispatch */}
+        {/* Simple Two-Column Layout: Left Prompt Box + Right Nexora EOD Table */}
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
-          {/* LEFT: Voice & AI EOD Chat Box */}
+          {/* Left: Simple Voice + Chat Prompt Box */}
           <div className="lg:col-span-5 lg:sticky lg:top-20">
             <VoiceChatBox
               onAnalyzeInput={handleVoiceOrChatAnalyze}
               chatMessages={chatMessages}
               onClearChat={() => setChatMessages([])}
               isGenerating={isGenerating}
-              hasActiveEOD={isEODTable}
             />
           </div>
 
-          {/* RIGHT: Live Nexora Table Preview, Recipients & Outlook Dispatch */}
-          <div className="lg:col-span-7 space-y-4">
-            <section className="bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 rounded-2xl shadow-lg shadow-slate-200/50 dark:shadow-black/30 overflow-hidden transition-colors">
-              {/* Studio Header & Sub-tabs */}
-              <div className="px-5 py-3.5 bg-slate-50/80 dark:bg-slate-950/60 border-b border-slate-200 dark:border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          {/* Right: EOD Table & Outlook Dispatch */}
+          <div className="lg:col-span-7">
+            <section className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl shadow-sm overflow-hidden">
+              <div className="px-4 py-3 bg-slate-50/80 dark:bg-slate-950/60 border-b border-slate-200 dark:border-slate-800 flex flex-wrap items-center justify-between gap-2">
                 <div className="flex items-center space-x-2">
                   <button
                     type="button"
                     onClick={() => setWorkspaceTab('composer')}
-                    className={`px-3.5 py-1.5 rounded-xl text-xs font-bold flex items-center space-x-1.5 transition-all ${
+                    className={`px-3 py-1.5 rounded-xl text-xs font-bold flex items-center space-x-1.5 transition-colors ${
                       workspaceTab === 'composer'
-                        ? 'bg-[#0078d4] text-white shadow-sm'
-                        : 'bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
+                        ? 'bg-[#0078d4] text-white'
+                        : 'bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300'
                     }`}
                   >
                     <Table2 className="w-3.5 h-3.5" />
-                    <span>Nexora EOD Table &amp; Draft</span>
+                    <span>EOD Table</span>
                   </button>
 
                   <button
                     type="button"
                     onClick={() => setWorkspaceTab('recipients')}
-                    className={`px-3.5 py-1.5 rounded-xl text-xs font-bold flex items-center space-x-1.5 transition-all ${
+                    className={`px-3 py-1.5 rounded-xl text-xs font-bold flex items-center space-x-1.5 transition-colors ${
                       workspaceTab === 'recipients'
-                        ? 'bg-[#0078d4] text-white shadow-sm'
-                        : 'bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
+                        ? 'bg-[#0078d4] text-white'
+                        : 'bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300'
                     }`}
                   >
                     <Users className="w-3.5 h-3.5" />
-                    <span>
-                      Recipients ({selectedTo.length} TO / {selectedCc.length} CC)
-                    </span>
+                    <span>Recipients ({selectedTo.length} TO)</span>
                   </button>
                 </div>
 
                 {workspaceTab === 'composer' && isEODTable && (
-                  <div className="flex items-center space-x-1 bg-white dark:bg-slate-800 p-1 rounded-xl border border-slate-200 dark:border-slate-700 text-xs">
+                  <div className="flex items-center space-x-1 bg-white dark:bg-slate-800 p-0.5 rounded-lg border border-slate-200 dark:border-slate-700 text-xs">
                     <button
                       type="button"
                       onClick={() => setViewMode('table')}
-                      className={`px-3 py-1 rounded-lg text-xs font-bold transition-all ${
-                        viewMode === 'table'
-                          ? 'bg-[#0078d4] text-white shadow-sm'
-                          : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
+                      className={`px-2.5 py-1 rounded-md text-xs font-bold ${
+                        viewMode === 'table' ? 'bg-[#0078d4] text-white' : 'text-slate-600 dark:text-slate-300'
                       }`}
                     >
-                      Table View
+                      Table
                     </button>
                     <button
                       type="button"
                       onClick={() => setViewMode('text')}
-                      className={`px-3 py-1 rounded-lg text-xs font-bold transition-all ${
-                        viewMode === 'text'
-                          ? 'bg-[#0078d4] text-white shadow-sm'
-                          : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
+                      className={`px-2.5 py-1 rounded-md text-xs font-bold ${
+                        viewMode === 'text' ? 'bg-[#0078d4] text-white' : 'text-slate-600 dark:text-slate-300'
                       }`}
                     >
-                      Plain Text
+                      Text
                     </button>
                   </div>
                 )}
@@ -1062,80 +949,50 @@ export default function App() {
                   />
                 </div>
               ) : (
-                <div className="p-5 space-y-4">
-                  {/* Compact TO / CC Strip */}
-                  <div className="p-3 rounded-xl bg-slate-50 dark:bg-slate-950/60 border border-slate-200 dark:border-slate-800 space-y-2 text-xs">
+                <div className="p-4 sm:p-5 space-y-4">
+                  {/* TO / CC Compact Row */}
+                  <div className="p-2.5 rounded-xl bg-slate-50 dark:bg-slate-950/60 border border-slate-200 dark:border-slate-800 space-y-1.5 text-xs">
                     <div className="flex items-center justify-between gap-2">
                       <div className="flex flex-wrap items-center gap-1.5 flex-1">
-                        <span className="font-bold text-slate-600 dark:text-slate-400 w-8">TO:</span>
-                        {selectedTo.length === 0 ? (
-                          <span className="text-slate-400 italic">None selected</span>
-                        ) : (
-                          selectedTo.map((c) => (
-                            <span
-                              key={c.id}
-                              className="inline-flex items-center space-x-1 px-2.5 py-0.5 rounded-full bg-blue-100/80 dark:bg-blue-950/70 text-[#005a9e] dark:text-sky-300 font-semibold border border-blue-200 dark:border-blue-800"
-                            >
-                              <span>{c.name}</span>
-                              <button
-                                type="button"
-                                onClick={() => setSelectedTo((prev) => prev.filter((x) => x.id !== c.id))}
-                                className="hover:text-rose-600"
-                              >
-                                <X className="w-3 h-3" />
-                              </button>
-                            </span>
-                          ))
-                        )}
-                      </div>
-                      <button
-                        type="button"
-                        onClick={() => setWorkspaceTab('recipients')}
-                        className="text-[11px] font-bold text-[#0078d4] dark:text-sky-400 hover:underline whitespace-nowrap"
-                      >
-                        Edit Recipients
-                      </button>
-                    </div>
-
-                    <div className="flex flex-wrap items-center gap-1.5">
-                      <span className="font-bold text-slate-500 dark:text-slate-400 w-8">CC:</span>
-                      {selectedCc.length === 0 ? (
-                        <span className="text-slate-400 italic">None</span>
-                      ) : (
-                        selectedCc.map((c) => (
+                        <span className="font-bold text-slate-600 dark:text-slate-400">TO:</span>
+                        {selectedTo.map((c) => (
                           <span
                             key={c.id}
-                            className="inline-flex items-center space-x-1 px-2.5 py-0.5 rounded-full bg-slate-200/80 dark:bg-slate-800 text-slate-700 dark:text-slate-300 font-medium border border-slate-300 dark:border-slate-700"
+                            className="inline-flex items-center space-x-1 px-2 py-0.5 rounded-full bg-blue-100/80 dark:bg-blue-950 text-[#005a9e] dark:text-sky-300 font-semibold"
                           >
                             <span>{c.name}</span>
                             <button
                               type="button"
-                              onClick={() => setSelectedCc((prev) => prev.filter((x) => x.id !== c.id))}
+                              onClick={() => setSelectedTo((prev) => prev.filter((x) => x.id !== c.id))}
                               className="hover:text-rose-600"
                             >
                               <X className="w-3 h-3" />
                             </button>
                           </span>
-                        ))
-                      )}
+                        ))}
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => setWorkspaceTab('recipients')}
+                        className="text-[11px] font-bold text-[#0078d4] hover:underline whitespace-nowrap"
+                      >
+                        Edit
+                      </button>
                     </div>
                   </div>
 
-                  {/* Subject Line Input */}
+                  {/* Subject */}
                   <div>
-                    <label className="text-xs font-bold text-slate-700 dark:text-slate-300 block mb-1">
-                      Subject Line:
-                    </label>
                     <input
                       type="text"
                       value={subject}
                       onChange={(e) => setSubject(e.target.value)}
                       placeholder="Email subject..."
-                      className="w-full bg-slate-50/70 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 focus:bg-white dark:focus:bg-slate-950 focus:border-[#0078d4] dark:focus:border-sky-500 focus:ring-2 focus:ring-[#0078d4]/15 rounded-xl px-4 py-2.5 text-sm font-bold text-slate-900 dark:text-white placeholder-slate-400 focus:outline-none transition-all"
+                      className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 focus:border-[#0078d4] rounded-xl px-3.5 py-2 text-sm font-bold text-slate-900 dark:text-white focus:outline-none"
                     />
                   </div>
 
-                  {/* Table View or Plain Text Body */}
+                  {/* Table or Plain Text */}
                   {isEODTable && viewMode === 'table' && scheduleData ? (
                     <EODTablePreview
                       scheduleData={scheduleData}
@@ -1143,35 +1000,29 @@ export default function App() {
                       onUpdateSchedule={handleInlineScheduleEdit}
                     />
                   ) : (
-                    <div>
-                      <label className="text-xs font-bold text-slate-700 dark:text-slate-300 block mb-1">
-                        Email Body:
-                      </label>
-                      <textarea
-                        value={body}
-                        onChange={(e) => setBody(e.target.value)}
-                        rows={13}
-                        placeholder="Speak into the Voice Chat Box on the left or write your draft here..."
-                        className="w-full bg-slate-50/70 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 focus:bg-white dark:focus:bg-slate-950 focus:border-[#0078d4] dark:focus:border-sky-500 focus:ring-2 focus:ring-[#0078d4]/15 rounded-xl p-4 text-xs sm:text-sm text-slate-900 dark:text-slate-100 placeholder-slate-400 focus:outline-none resize-y font-sans leading-relaxed"
-                      />
-                    </div>
+                    <textarea
+                      value={body}
+                      onChange={(e) => setBody(e.target.value)}
+                      rows={12}
+                      placeholder="Your EOD summary appears here..."
+                      className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 focus:border-[#0078d4] rounded-xl p-3.5 text-xs sm:text-sm text-slate-900 dark:text-slate-100 focus:outline-none resize-y"
+                    />
                   )}
 
-                  {/* Attachments & Clear */}
-                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-2 border-t border-slate-200 dark:border-slate-800">
+                  {/* Attachments */}
+                  <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-200 dark:border-slate-800">
                     <div className="flex flex-wrap items-center gap-2">
-                      <label className="cursor-pointer px-3 py-1.5 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 border border-slate-300 dark:border-slate-700 text-xs font-semibold text-slate-700 dark:text-slate-200 flex items-center space-x-1.5 transition-colors">
-                        <Paperclip className="w-3.5 h-3.5 text-[#0078d4] dark:text-sky-400" />
-                        <span>Attach File</span>
+                      <label className="cursor-pointer px-3 py-1.5 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 text-xs font-semibold text-slate-700 dark:text-slate-200 flex items-center space-x-1.5">
+                        <Paperclip className="w-3.5 h-3.5 text-[#0078d4]" />
+                        <span>Attach</span>
                         <input type="file" onChange={handleFileUpload} className="hidden" />
                       </label>
-
                       {attachments.map((att) => (
-                        <div
+                        <span
                           key={att.id}
-                          className="flex items-center space-x-1.5 px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs text-slate-800 dark:text-slate-200"
+                          className="inline-flex items-center space-x-1 px-2 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 text-xs"
                         >
-                          <span className="truncate max-w-[140px]">{att.original_name}</span>
+                          <span className="truncate max-w-[120px]">{att.original_name}</span>
                           <button
                             type="button"
                             onClick={() => setAttachments((prev) => prev.filter((a) => a.id !== att.id))}
@@ -1179,75 +1030,69 @@ export default function App() {
                           >
                             <X className="w-3 h-3" />
                           </button>
-                        </div>
+                        </span>
                       ))}
                     </div>
 
                     <button
                       type="button"
                       onClick={handleClearAll}
-                      className="text-xs font-semibold text-slate-500 dark:text-slate-400 hover:text-rose-600 dark:hover:text-rose-400 transition-colors flex items-center space-x-1"
+                      className="text-xs font-semibold text-slate-500 hover:text-rose-600 flex items-center space-x-1"
                     >
                       <Trash2 className="w-3.5 h-3.5" />
-                      <span>Clear Draft</span>
+                      <span>Clear</span>
                     </button>
                   </div>
 
-                  {/* Two-Tier Dispatch Action Bar */}
-                  <div className="pt-3 border-t border-slate-200 dark:border-slate-800 space-y-2.5">
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                      <button
-                        type="button"
-                        onClick={handleOpenInChromeOutlook}
-                        className="w-full flex items-center justify-center space-x-2 px-4 py-2.5 rounded-xl bg-blue-50 dark:bg-blue-950/60 hover:bg-blue-100 dark:hover:bg-blue-900/70 border-2 border-[#0078d4] dark:border-sky-500 text-xs font-bold text-[#0078d4] dark:text-sky-300 transition-all shadow-sm"
-                        title="Opens Chrome Outlook and copies Nexora table for Ctrl+V"
-                      >
-                        <Globe className="w-4 h-4" />
-                        <span>Open Web Outlook (Auto-Copy Table)</span>
-                      </button>
+                  {/* Dispatch Actions */}
+                  <div className="pt-3 border-t border-slate-200 dark:border-slate-800 grid grid-cols-2 sm:grid-cols-5 gap-2">
+                    <button
+                      type="button"
+                      onClick={handleOpenInChromeOutlook}
+                      className="col-span-2 sm:col-span-2 flex items-center justify-center space-x-1.5 px-3 py-2.5 rounded-xl bg-blue-50 dark:bg-blue-950/60 hover:bg-blue-100 border-2 border-[#0078d4] text-xs font-bold text-[#0078d4] dark:text-sky-300 transition-colors"
+                    >
+                      <Globe className="w-4 h-4" />
+                      <span>Open Web Outlook</span>
+                    </button>
 
-                      <button
-                        type="button"
-                        onClick={handleSendDirect}
-                        disabled={isSending || selectedTo.length === 0}
-                        className="w-full flex items-center justify-center space-x-2 px-4 py-2.5 rounded-xl bg-gradient-to-r from-[#0078d4] to-indigo-600 hover:from-[#106ebe] hover:to-indigo-700 text-white text-xs font-bold shadow-md shadow-blue-500/20 transition-all disabled:opacity-50"
-                      >
-                        <Send className="w-4 h-4" />
-                        <span>{isSending ? 'Sending via Outlook...' : 'Send Directly Now'}</span>
-                      </button>
-                    </div>
+                    <button
+                      type="button"
+                      onClick={handleSendDirect}
+                      disabled={isSending || selectedTo.length === 0}
+                      className="flex items-center justify-center space-x-1.5 px-3 py-2.5 rounded-xl bg-[#0078d4] hover:bg-[#106ebe] text-white text-xs font-bold disabled:opacity-50 transition-colors"
+                    >
+                      <Send className="w-3.5 h-3.5" />
+                      <span>{isSending ? 'Sending...' : 'Send Now'}</span>
+                    </button>
 
-                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
-                      <button
-                        type="button"
-                        onClick={handleSaveDraft}
-                        disabled={isSavingDraft || (!subject && !body)}
-                        className="w-full flex items-center justify-center space-x-1.5 px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 border border-slate-300 dark:border-slate-700 text-xs font-bold text-slate-800 dark:text-slate-200 transition-all disabled:opacity-50"
-                      >
-                        <FileText className="w-3.5 h-3.5 text-[#0078d4] dark:text-sky-400" />
-                        <span>{isSavingDraft ? 'Saving...' : 'Save to Drafts'}</span>
-                      </button>
+                    <button
+                      type="button"
+                      onClick={handleSaveDraft}
+                      disabled={isSavingDraft || (!subject && !body)}
+                      className="flex items-center justify-center space-x-1.5 px-3 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 text-xs font-bold text-slate-800 dark:text-slate-200 disabled:opacity-50 transition-colors"
+                    >
+                      <FileText className="w-3.5 h-3.5 text-[#0078d4]" />
+                      <span>{isSavingDraft ? 'Saving...' : 'Draft'}</span>
+                    </button>
 
-                      <button
-                        type="button"
-                        onClick={() => setScheduleModalOpen(true)}
-                        disabled={selectedTo.length === 0}
-                        className="w-full flex items-center justify-center space-x-1.5 px-3 py-2 rounded-xl bg-amber-50 dark:bg-amber-950/50 hover:bg-amber-100 dark:hover:bg-amber-900/60 border border-amber-300 dark:border-amber-800 text-xs font-bold text-amber-950 dark:text-amber-200 transition-all disabled:opacity-50"
-                      >
-                        <Clock className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400" />
-                        <span>Schedule Timer</span>
-                      </button>
+                    <button
+                      type="button"
+                      onClick={() => setScheduleModalOpen(true)}
+                      disabled={selectedTo.length === 0}
+                      className="flex items-center justify-center space-x-1.5 px-3 py-2.5 rounded-xl bg-amber-50 dark:bg-amber-950/50 hover:bg-amber-100 border border-amber-300 dark:border-amber-800 text-xs font-bold text-amber-900 dark:text-amber-200 disabled:opacity-50 transition-colors"
+                    >
+                      <Clock className="w-3.5 h-3.5 text-amber-600" />
+                      <span>Schedule</span>
+                    </button>
 
-                      <button
-                        type="button"
-                        onClick={handleDownloadEmlDraft}
-                        className="w-full flex items-center justify-center space-x-1.5 px-3 py-2 rounded-xl bg-emerald-50 dark:bg-emerald-950/50 hover:bg-emerald-100 dark:hover:bg-emerald-900/60 border border-emerald-400 dark:border-emerald-800 text-xs font-bold text-emerald-900 dark:text-emerald-200 transition-all"
-                        title="Download .eml file with HTML table"
-                      >
-                        <Download className="w-3.5 h-3.5 text-emerald-700 dark:text-emerald-400" />
-                        <span>Download .eml Draft</span>
-                      </button>
-                    </div>
+                    <button
+                      type="button"
+                      onClick={handleDownloadEmlDraft}
+                      className="col-span-2 sm:col-span-5 flex items-center justify-center space-x-1.5 px-3 py-2 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 hover:bg-emerald-100 border border-emerald-300 dark:border-emerald-800 text-xs font-bold text-emerald-900 dark:text-emerald-200 transition-colors"
+                    >
+                      <Download className="w-3.5 h-3.5 text-emerald-700" />
+                      <span>Download Outlook .eml File (Opens directly with HTML Table)</span>
+                    </button>
                   </div>
                 </div>
               )}
@@ -1256,28 +1101,28 @@ export default function App() {
         </div>
       </main>
 
-      {/* Floating Toast Notification */}
+      {/* Toast */}
       {toast && (
-        <div className="fixed bottom-6 right-6 z-50 max-w-md">
+        <div className="fixed bottom-5 right-5 z-50 max-w-md">
           <div
-            className={`p-4 rounded-xl shadow-2xl border flex items-start space-x-3 bg-white dark:bg-slate-900 ${
+            className={`p-3.5 rounded-xl shadow-xl border flex items-start space-x-2.5 bg-white dark:bg-slate-900 ${
               toast.type === 'success'
-                ? 'border-emerald-300 dark:border-emerald-800 text-emerald-900 dark:text-emerald-200'
+                ? 'border-emerald-300 dark:border-emerald-800'
                 : toast.type === 'error'
-                ? 'border-rose-300 dark:border-rose-800 text-rose-900 dark:text-rose-200'
-                : 'border-blue-300 dark:border-blue-800 text-blue-900 dark:text-blue-200'
+                ? 'border-rose-300 dark:border-rose-800'
+                : 'border-blue-300 dark:border-blue-800'
             }`}
           >
-            {toast.type === 'success' && <CheckCircle2 className="w-5 h-5 text-emerald-600 dark:text-emerald-400 flex-shrink-0 mt-0.5" />}
-            {toast.type === 'error' && <AlertCircle className="w-5 h-5 text-rose-600 dark:text-rose-400 flex-shrink-0 mt-0.5" />}
-            {toast.type === 'info' && <Globe className="w-5 h-5 text-[#0078d4] dark:text-sky-400 flex-shrink-0 mt-0.5" />}
+            {toast.type === 'success' && <CheckCircle2 className="w-4 h-4 text-emerald-600 flex-shrink-0 mt-0.5" />}
+            {toast.type === 'error' && <AlertCircle className="w-4 h-4 text-rose-600 flex-shrink-0 mt-0.5" />}
+            {toast.type === 'info' && <Globe className="w-4 h-4 text-[#0078d4] flex-shrink-0 mt-0.5" />}
 
             <div className="flex-1 pr-2">
               <p className="text-xs font-bold text-slate-900 dark:text-white">{toast.message}</p>
               {toast.subtitle && <p className="text-[11px] text-slate-600 dark:text-slate-400 mt-0.5">{toast.subtitle}</p>}
             </div>
 
-            <button onClick={() => setToast(null)} className="text-slate-400 hover:text-slate-700 dark:hover:text-slate-200">
+            <button onClick={() => setToast(null)} className="text-slate-400 hover:text-slate-700">
               <X className="w-4 h-4" />
             </button>
           </div>
@@ -1291,7 +1136,7 @@ export default function App() {
         currentUser={currentUser}
         onSaveCredentials={(user) => {
           setCurrentUser(user);
-          showToast(`Logged in to Real Outlook as ${user.outlook_email}`, 'success');
+          showToast(`Logged in to Outlook as ${user.outlook_email}`, 'success');
         }}
         onDisconnect={async () => {
           await fetch('/api/auth/disconnect-outlook', {
@@ -1331,7 +1176,7 @@ export default function App() {
             headers: { 'x-user-id': currentUser?.id || 'usr-althaf' }
           });
           refreshMailbox();
-          showToast('Scheduled email dispatched immediately!', 'success');
+          showToast('Scheduled email dispatched!', 'success');
         }}
         onRefresh={refreshMailbox}
       />
@@ -1342,18 +1187,7 @@ export default function App() {
         onSelectDayForEOD={handleSelectDayForEOD}
         onScheduleUpdated={handleScheduleUpdated}
         currentActiveDay={scheduleData?.activeDayNumber || 5}
-        initialTab={weeklyChartInitialTab}
-      />
-
-      <OutlookHelperModal
-        isOpen={outlookHelperOpen}
-        onClose={() => setOutlookHelperOpen(false)}
-        subject={subject}
-        toRecipients={selectedTo}
-        ccRecipients={selectedCc}
-        htmlContent={htmlBody}
-        plainTextContent={body}
-        webOutlookUrl={webOutlookUrl}
+        initialTab="chart"
       />
     </div>
   );

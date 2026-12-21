@@ -33,20 +33,36 @@ router.post('/draft', async (req, res) => {
   }
 });
 
-// Generate direct Chrome Outlook Web compose link
-router.post('/web-outlook-link', (req, res) => {
+// Generate direct Chrome Outlook Web compose link (or real Graph draft webLink if connected)
+router.post('/web-outlook-link', async (req, res) => {
   try {
     const userId = req.headers['x-user-id'] || 'usr-althaf';
     const user = db.prepare('SELECT * FROM users WHERE id = ?').get(userId);
-    const { toRecipients, ccRecipients, subject, body } = req.body;
+    const { toRecipients, ccRecipients, subject, body, htmlBody, scheduleData } = req.body;
+
+    // If user is authenticated via Microsoft Graph, create a real draft with full HTML table and return its direct webLink
+    const graphWebLink = await outlookService.createGraphWebDraftUrl({
+      user,
+      toRecipients: toRecipients || [],
+      ccRecipients: ccRecipients || [],
+      subject: subject || '',
+      body: body || '',
+      htmlBody: htmlBody || null
+    });
+
+    if (graphWebLink) {
+      return res.json({ success: true, url: graphWebLink, isGraphDraft: true });
+    }
+
     const url = outlookService.generateWebOutlookUrl({
       toRecipients: toRecipients || [],
       ccRecipients: ccRecipients || [],
       subject: subject || '',
       body: body || '',
+      scheduleData: scheduleData || null,
       type: user?.outlook_type || 'work'
     });
-    res.json({ success: true, url });
+    res.json({ success: true, url, isGraphDraft: false });
   } catch (err) {
     res.status(500).json({ success: false, error: err.message });
   }

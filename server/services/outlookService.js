@@ -17,9 +17,77 @@ class OutlookService {
   }
 
   /**
-   * Generates a direct Outlook Web deep-link for Chrome browser.
+   * Generates a direct Outlook Web deep-link (or Graph webLink) for Chrome browser.
    */
-  generateWebOutlookUrl({ toRecipients = [], ccRecipients = [], subject = '', body = '', type = 'work' }) {
+  compactBodyForDeeplink(body = '', scheduleData = null) {
+    if (scheduleData) {
+      const pTopics = (scheduleData.plannedToday?.topics || scheduleData.plannedToday?.react || []).slice(0, 5);
+      const pTasks = (scheduleData.plannedToday?.tasks || []).slice(0, 5);
+      const cTopics = (scheduleData.completedToday?.topics || scheduleData.completedToday?.react || []).slice(0, 5);
+      const cTasks = (scheduleData.completedToday?.tasks || []).slice(0, 5);
+      const pending = Array.isArray(scheduleData.pending) && scheduleData.pending.length > 0
+        ? scheduleData.pending.join(', ')
+        : 'N/A';
+      const challenges = Array.isArray(scheduleData.challenges) && scheduleData.challenges.length > 0
+        ? scheduleData.challenges.join(', ')
+        : 'N/A';
+      const isNextNA = scheduleData.plannedNextDay?.isNA;
+      const nTopics = (scheduleData.plannedNextDay?.topics || scheduleData.plannedNextDay?.react || []).slice(0, 5);
+      const nTasks = (scheduleData.plannedNextDay?.tasks || []).slice(0, 5);
+      const title = scheduleData.topicCategory || 'Nexora';
+
+      const fmt = (arr) => arr.map((x) => `- ${x}`).join('\n');
+      const lines = [
+        'Hi Nafisa Khanam Pathan mam and Prasanna Gunji Mam,',
+        'Good evening,',
+        'Please find below the task summary for today',
+        '',
+        `Technology: ${scheduleData.technology || 'Web Development'}`,
+        '',
+        `Planned Tasks (Today) - 1. ${title}:`,
+        fmt(pTopics),
+        '2. Tasks:',
+        fmt(pTasks),
+        '',
+        `Completed Tasks (Today) - 1. ${title}:`,
+        fmt(cTopics),
+        '2. Tasks:',
+        fmt(cTasks),
+        '',
+        `Pending Tasks: ${pending}`,
+        '',
+        isNextNA
+          ? 'Planned Tasks (Next Day): N/A'
+          : `Planned Tasks (Next Day) - 1. ${title}:\n${fmt(nTopics)}\n2. Tasks:\n${fmt(nTasks)}`,
+        '',
+        `Challenges / Blockers: ${challenges}`
+      ];
+      let compact = lines.join('\n');
+      while (encodeURIComponent(compact).length > 1650 && compact.length > 200) {
+        compact = compact.substring(0, compact.length - 80);
+      }
+      if (compact.length < lines.join('\n').length) {
+        compact = compact.trimEnd() + '\n...';
+      }
+      return compact;
+    }
+
+    // Strip ASCII box borders so actual content fits cleanly in URL query length
+    let cleaned = (body || '')
+      .replace(/^\+[-+]+\+$/gm, '')
+      .replace(/^\|\s*/gm, '')
+      .replace(/\s*\|$/gm, '')
+      .replace(/\n{3,}/g, '\n\n')
+      .trim();
+
+    if (encodeURIComponent(cleaned).length <= 1650) return cleaned;
+    while (encodeURIComponent(cleaned).length > 1620 && cleaned.length > 200) {
+      cleaned = cleaned.substring(0, cleaned.length - 80);
+    }
+    return cleaned.trimEnd() + '...';
+  }
+
+  generateWebOutlookUrl({ toRecipients = [], ccRecipients = [], subject = '', body = '', scheduleData = null, type = 'work' }) {
     const toParam = toRecipients.map(r => r.email).filter(Boolean).join(';');
     const ccParam = ccRecipients.map(r => r.email).filter(Boolean).join(';');
     
@@ -27,16 +95,9 @@ class OutlookService {
       ? 'https://outlook.live.com/mail/0/deeplink/compose'
       : 'https://outlook.office.com/mail/deeplink/compose';
 
-    // Outlook Web URL deeplink has a ~1,800-2,000 character limit.
-    // If the body is oversized (e.g. detailed 3,800+ char EOD summary), format a clean version that fits safely.
-    let deeplinkBody = body || '';
-    if (deeplinkBody.length > 1200) {
-      if (deeplinkBody.toLowerCase().includes('task summary') || deeplinkBody.toLowerCase().includes('react')) {
-        deeplinkBody = `Hi Nafisa Khanam Pathan mam and Prasanna Gunji Mam,\n\nGood evening,\n\nPlease find below the task summary for today\n\n📋 [NOTE: Your complete formatted 2-column table is copied to your clipboard! Press Ctrl+V here to paste it with all solid borders and styling!]\n\nTechnology: Web Development\nPlanned Tasks (Today): React topics & Tasks\nCompleted Tasks (Today): 5 React points & 5 Task points\nPending Tasks: N/A\nPlanned Tasks (Next Day): Next day tasks\nChallenges / Blockers: N/A`;
-      } else {
-        deeplinkBody = deeplinkBody.substring(0, 1100) + '...';
-      }
-    }
+    const deeplinkBody = (body || '').length > 1550 || scheduleData
+      ? this.compactBodyForDeeplink(body, scheduleData)
+      : (body || '');
 
     const encodeField = (str) => encodeURIComponent(str || '');
 
@@ -47,6 +108,28 @@ class OutlookService {
     if (deeplinkBody) parts.push(`body=${encodeField(deeplinkBody)}`);
 
     return `${baseUrl}?${parts.join('&')}`;
+  }
+
+  async createGraphWebDraftUrl({ user, toRecipients = [], ccRecipients = [], subject = '', body = '', htmlBody = null }) {
+    if (!user?.outlook_access_token) return null;
+    try {
+      const payload = this.formatGraphMessagePayload(subject, body, toRecipients, ccRecipients, [], htmlBody);
+      const res = await fetch(`${this.graphEndpoint}/me/messages`, {
+        method: 'POST',
+        headers: {
+          'Authorization': `Bearer ${user.outlook_access_token}`,
+          'Content-Type': 'application/json'
+        },
+        body: JSON.stringify(payload)
+      });
+      if (res.ok) {
+        const graphItem = await res.json();
+        return graphItem.webLink || null;
+      }
+    } catch (err) {
+      console.warn('Graph web draft creation error:', err.message);
+    }
+    return null;
   }
 
   /**

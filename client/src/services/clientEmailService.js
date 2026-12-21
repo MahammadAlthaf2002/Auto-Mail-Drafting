@@ -329,19 +329,25 @@ export function getDefaultNexoraSchedule(dayNumber = null) {
     nextDayTopicCategory: PROJECT_BRAND,
     plannedToday: {
       topics: [
-        'Nexora frontend module architecture and component integration',
-        'Nexora API data binding and responsive UI layout',
-        'Form validation, state handling, and edge-case testing'
+        'Nexora – Frontend module architecture and component integration',
+        'Nexora – API data binding and state management setup',
+        'Nexora – Responsive layout and styling refinements',
+        'Nexora – Input validation and error boundary handling',
+        'Nexora – End-to-end workflow testing and code verification'
       ],
       tasks: [
         'Develop and refine core Nexora UI screens and interactive components',
-        'Integrate backend endpoints with error handling and loading states',
-        'Verify responsive layout behavior and push daily code updates'
+        'Integrate backend endpoints with loading and error states',
+        'Verify responsive layout behavior across desktop and mobile views',
+        'Implement form/data validations and edge-case checks',
+        'Test active workflows and push clean daily code updates'
       ],
       react: [
-        'Nexora frontend module architecture and component integration',
-        'Nexora API data binding and responsive UI layout',
-        'Form validation, state handling, and edge-case testing'
+        'Nexora – Frontend module architecture and component integration',
+        'Nexora – API data binding and state management setup',
+        'Nexora – Responsive layout and styling refinements',
+        'Nexora – Input validation and error boundary handling',
+        'Nexora – End-to-end workflow testing and code verification'
       ]
     },
     completedToday: {
@@ -369,20 +375,29 @@ export function getDefaultNexoraSchedule(dayNumber = null) {
     },
     pending: 'N/A',
     plannedNextDay: {
-      isNA: dow === 5,
-      nextDayName: dow === 5 ? null : (dayNames[dow + 1] || 'Next Day'),
+      isNA: false,
+      nextDayName: dow === 5 ? 'Monday' : (dayNames[(dow + 1) % 7] || 'Next Day'),
       topicCategory: PROJECT_BRAND,
-      topics: dow === 5 ? [] : [
-        'Continue Nexora feature enhancements and API integration',
-        'UI polish, end-to-end testing, and code review'
+      topics: [
+        'Nexora – Follow-up module enhancements and UI refinements',
+        'Nexora – Secondary API integration and response validation',
+        'Nexora – Performance tuning and state optimization',
+        'Nexora – Cross-browser responsiveness and QA verification',
+        'Nexora – Code cleanup and staging deployment readiness'
       ],
-      tasks: dow === 5 ? [] : [
-        'Implement upcoming Nexora sprint items and edge-case fixes',
-        'Test complete workflow and prepare status verification'
+      tasks: [
+        'Implement upcoming Nexora sprint enhancements and UI updates',
+        'Integrate and verify pending API endpoints with error fallbacks',
+        'Optimize component rendering and interactive feedback flows',
+        'Execute thorough functional testing and resolve edge-case issues',
+        'Prepare clean commits and review status updates with team leads'
       ],
-      react: dow === 5 ? [] : [
-        'Continue Nexora feature enhancements and API integration',
-        'UI polish, end-to-end testing, and code review'
+      react: [
+        'Nexora – Follow-up module enhancements and UI refinements',
+        'Nexora – Secondary API integration and response validation',
+        'Nexora – Performance tuning and state optimization',
+        'Nexora – Cross-browser responsiveness and QA verification',
+        'Nexora – Code cleanup and staging deployment readiness'
       ]
     },
     challenges: 'N/A'
@@ -713,17 +728,22 @@ function splitSpokenList(rawSegment) {
     .filter((item, idx, arr) => item.length > 2 && arr.indexOf(item) === idx);
 }
 
-function buildNexoraModulesAndTasks(items = [], mode = 'planned') {
-  const list = items.filter(Boolean);
+function buildNexoraModulesAndTasks(items = [], mode = 'planned', fallbackSeeds = []) {
+  const rawList = items.filter(Boolean);
+  const seedList = fallbackSeeds.filter(Boolean);
+  const list = rawList.length > 0 ? rawList : seedList;
   if (list.length === 0) return { topics: [], tasks: [] };
 
-  const normalizeVerb = (str, targetMode) => {
-    const bare = str
-      .replace(/^(?:completed|finished|implemented|built|created|developed|integrated|fixed|tested|designed|worked\s+on|reviewed|planned\s+to)\s+/i, '')
+  const stripVerb = (str) =>
+    str
+      .replace(/^(?:completed|finished|implemented|built|created|developed|integrated|fixed|tested|designed|worked\s+on|work\s+on\s+and\s+implement|updated|reviewed|planned\s+to)\s+/i, '')
       .trim();
+
+  const normalizeVerb = (str, targetMode) => {
+    const bare = stripVerb(str);
     const lowBare = bare.charAt(0).toLowerCase() + bare.slice(1);
-    if (targetMode === 'planned') {
-      if (/^(?:develop|build|create|implement|integrate|design|fix|test|setup|configure|update|optimize|review|work)\b/i.test(str)) {
+    if (targetMode === 'planned' || targetMode === 'nextday') {
+      if (/^(?:develop|build|create|implement|integrate|design|fix|test|setup|configure|update|optimize|review|work|verify|prepare)\b/i.test(str)) {
         return str.charAt(0).toUpperCase() + str.slice(1);
       }
       return `Work on and implement ${lowBare}`;
@@ -736,11 +756,9 @@ function buildNexoraModulesAndTasks(items = [], mode = 'planned') {
   };
 
   const toModuleTopic = (str, targetMode) => {
-    const bare = str
-      .replace(/^(?:completed|finished|implemented|built|created|developed|integrated|fixed|tested|designed|worked\s+on|work\s+on\s+and\s+implement|reviewed|planned\s+to)\s+/i, '')
-      .trim();
+    const bare = stripVerb(str);
     const cleanTopic = bare.charAt(0).toUpperCase() + bare.slice(1);
-    if (targetMode === 'planned') {
+    if (targetMode === 'planned' || targetMode === 'nextday') {
       return cleanTopic.toLowerCase().includes('nexora') ? cleanTopic : `Nexora – ${cleanTopic}`;
     }
     return `Executed ${cleanTopic.charAt(0).toLowerCase() + cleanTopic.slice(1)} in Nexora`;
@@ -748,6 +766,71 @@ function buildNexoraModulesAndTasks(items = [], mode = 'planned') {
 
   const topics = list.map(item => toModuleTopic(item, mode));
   const tasks = list.map(item => normalizeVerb(item, mode));
+
+  // Ensure minimum 5 points for Planned Today, Completed Today, and Next Day
+  const anchorSource = stripVerb(list[0]);
+  const anchorLower = anchorSource.charAt(0).toLowerCase() + anchorSource.slice(1);
+  const secondarySource = stripVerb(list[Math.min(1, list.length - 1)]);
+  const secondaryLower = secondarySource.charAt(0).toLowerCase() + secondarySource.slice(1);
+
+  const plannedTopicExtras = [
+    `Nexora – Component architecture & state flow for ${anchorLower}`,
+    `Nexora – API data integration & loading handling for ${secondaryLower}`,
+    `Nexora – Input validation & edge-case checks in ${anchorLower}`,
+    `Nexora – Responsive UI alignment & cross-view styling`,
+    `Nexora – Functional testing & build verification`
+  ];
+  const plannedTaskExtras = [
+    `Structure modular components and state logic for ${anchorLower}`,
+    `Connect API payloads, responses, and error fallbacks for ${secondaryLower}`,
+    `Add field validations and guard checks across ${anchorLower}`,
+    `Verify responsive layout behavior on desktop and mobile screens`,
+    `Test end-to-end user flow and verify clean updates in Nexora`
+  ];
+
+  const completedTopicExtras = [
+    `Implemented core Nexora module logic for ${anchorLower}`,
+    `Integrated API data flow and state updates for ${secondaryLower}`,
+    `Applied responsive layout styling and UI fixes for ${anchorLower}`,
+    `Validated inputs, edge cases, and error states cleanly`,
+    `Reviewed Nexora updates and verified zero runtime warnings`
+  ];
+  const completedTaskExtras = [
+    `Built and configured UI components for ${anchorLower}`,
+    `Integrated live data handling and state updates for ${secondaryLower}`,
+    `Fixed alignment, styling, and responsiveness issues across views`,
+    `Tested edge-case scenarios and input validation behaviors`,
+    `Verified clean build execution and staged Nexora progress updates`
+  ];
+
+  const nextDayTopicExtras = [
+    `Nexora – Follow-up refinements & testing for ${anchorLower}`,
+    `Nexora – Extended integration & optimization for ${secondaryLower}`,
+    `Nexora – Edge-case validation & UI polish across Nexora screens`,
+    `Nexora – Cross-module compatibility & regression checks`,
+    `Nexora – Staging readiness & code quality verification`
+  ];
+  const nextDayTaskExtras = [
+    `Continue feature refinements and UI enhancements for ${anchorLower}`,
+    `Verify dependent API endpoints and optimize data handling for ${secondaryLower}`,
+    `Address remaining UI polish items and validation edge cases`,
+    `Run end-to-end functional regression checks across active flows`,
+    `Prepare clean commits and review updates with senior leads`
+  ];
+
+  const tPool = mode === 'completed' ? completedTopicExtras : mode === 'nextday' ? nextDayTopicExtras : plannedTopicExtras;
+  const kPool = mode === 'completed' ? completedTaskExtras : mode === 'nextday' ? nextDayTaskExtras : plannedTaskExtras;
+
+  let idx = 0;
+  while (topics.length < 5 && idx < tPool.length) {
+    if (!topics.includes(tPool[idx])) topics.push(tPool[idx]);
+    idx++;
+  }
+  idx = 0;
+  while (tasks.length < 5 && idx < kPool.length) {
+    if (!tasks.includes(kPool[idx])) tasks.push(kPool[idx]);
+    idx++;
+  }
 
   return { topics, tasks };
 }
@@ -906,9 +989,13 @@ export function parseSpokenEODUpdate(spokenText, existingSchedule = null) {
 
   const plannedBuilt = buildNexoraModulesAndTasks(plannedItems, 'planned');
   const completedBuilt = buildNexoraModulesAndTasks(completedItems, 'completed');
-  const nextDayBuilt = buildNexoraModulesAndTasks(nextDayItems, 'planned');
+  const explicitNextDayNone = /\b(?:no\s+next\s+day|next\s+day\s+(?:none|n\/a|na|nothing)|nothing\s+(?:for\s+)?tomorrow)\b/i.test(raw);
+  const nextDaySeeds = [...(pendingItems.length > 0 ? pendingItems : []), ...plannedItems, ...completedItems];
+  const nextDayBuilt = explicitNextDayNone
+    ? { topics: [], tasks: [] }
+    : buildNexoraModulesAndTasks(nextDayItems, 'nextday', nextDaySeeds);
 
-  const isNextDayNA = nextDayItems.length === 0;
+  const isNextDayNA = explicitNextDayNone || nextDayBuilt.topics.length === 0;
 
   return {
     technology: 'Web Development',
