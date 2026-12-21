@@ -329,48 +329,48 @@ export function getDefaultNexoraSchedule(dayNumber = null) {
     nextDayTopicCategory: PROJECT_BRAND,
     plannedToday: {
       topics: [
-        'Nexora – Frontend module architecture and component integration',
-        'Nexora – API data binding and state management setup',
-        'Nexora – Responsive layout and styling refinements',
-        'Nexora – Input validation and error boundary handling',
-        'Nexora – End-to-end workflow testing and code verification'
+        'Dashboard layout & reusable UI components',
+        'REST API integration & dynamic data binding',
+        'State management & loading flow setup',
+        'Form input validation & error handling',
+        'Responsive styling & cross-screen alignment'
       ],
       tasks: [
-        'Develop and refine core Nexora UI screens and interactive components',
-        'Integrate backend endpoints with loading and error states',
-        'Verify responsive layout behavior across desktop and mobile views',
-        'Implement form/data validations and edge-case checks',
-        'Test active workflows and push clean daily code updates'
+        'Design and structure active UI screens and modular components',
+        'Connect backend API endpoints with proper loading indicators',
+        'Configure client state updates and error fallback messages',
+        'Add field-level validations and test edge-case inputs',
+        'Verify layout responsiveness on desktop and mobile views'
       ],
       react: [
-        'Nexora – Frontend module architecture and component integration',
-        'Nexora – API data binding and state management setup',
-        'Nexora – Responsive layout and styling refinements',
-        'Nexora – Input validation and error boundary handling',
-        'Nexora – End-to-end workflow testing and code verification'
+        'Dashboard layout & reusable UI components',
+        'REST API integration & dynamic data binding',
+        'State management & loading flow setup',
+        'Form input validation & error handling',
+        'Responsive styling & cross-screen alignment'
       ]
     },
     completedToday: {
       topics: [
-        'Implemented core Nexora module components and state workflows',
-        'Integrated REST API endpoints and verified data rendering',
-        'Applied responsive styling and layout fixes across key views',
-        'Validated form inputs and handled edge-case states cleanly',
-        'Reviewed code structure and verified clean build output'
+        'Completed core UI layout and component integration',
+        'Finalized API service connection and response mapping',
+        'Stabilized loading indicators and empty-state rendering',
+        'Resolved validation edge cases and form submission flow',
+        'Verified clean build output without console errors'
       ],
       tasks: [
-        'Built and styled active Nexora feature screens',
-        'Connected frontend components with live API responses',
-        'Fixed UI alignment and cross-viewport responsiveness issues',
-        'Tested user workflows and verified zero console errors',
-        'Committed and pushed verified Nexora project updates'
+        'Built and styled primary screens with clean component hierarchy',
+        'Integrated live API responses and tested async error states',
+        'Fixed UI spacing, alignment, and mobile viewport breakpoints',
+        'Tested form validations and verified smooth user interactions',
+        'Reviewed code changes and committed daily progress updates'
       ],
       react: [
-        'Implemented core Nexora module components and state workflows',
-        'Integrated REST API endpoints and verified data rendering',
-        'Applied responsive styling and layout fixes across key views',
-        'Validated form inputs and handled edge-case states cleanly',
-        'Reviewed code structure and verified clean build output'
+        'Completed core UI layout and component integration',
+        'Finalized API service connection and response mapping',
+        'Stabilized loading indicators and empty-state rendering',
+        'Resolved validation edge cases and form submission flow',
+        'Verified clean build output without console errors'
       ]
     },
     pending: 'N/A',
@@ -379,25 +379,25 @@ export function getDefaultNexoraSchedule(dayNumber = null) {
       nextDayName: dow === 5 ? 'Monday' : (dayNames[(dow + 1) % 7] || 'Next Day'),
       topicCategory: PROJECT_BRAND,
       topics: [
-        'Nexora – Follow-up module enhancements and UI refinements',
-        'Nexora – Secondary API integration and response validation',
-        'Nexora – Performance tuning and state optimization',
-        'Nexora – Cross-browser responsiveness and QA verification',
-        'Nexora – Code cleanup and staging deployment readiness'
+        'Upcoming sprint feature enhancements & UI polish',
+        'Secondary endpoint integration & data filtering',
+        'Performance tuning & re-render optimization',
+        'End-to-end QA regression & edge-case checks',
+        'Code cleanup & staging deployment preparation'
       ],
       tasks: [
-        'Implement upcoming Nexora sprint enhancements and UI updates',
-        'Integrate and verify pending API endpoints with error fallbacks',
-        'Optimize component rendering and interactive feedback flows',
-        'Execute thorough functional testing and resolve edge-case issues',
-        'Prepare clean commits and review status updates with team leads'
+        'Implement next sprint UI enhancements and interactive controls',
+        'Integrate remaining API filters and validate response schemas',
+        'Optimize component rendering speed and state persistence',
+        'Execute end-to-end functional testing across user flows',
+        'Prepare clean commits for team review and staging rollout'
       ],
       react: [
-        'Nexora – Follow-up module enhancements and UI refinements',
-        'Nexora – Secondary API integration and response validation',
-        'Nexora – Performance tuning and state optimization',
-        'Nexora – Cross-browser responsiveness and QA verification',
-        'Nexora – Code cleanup and staging deployment readiness'
+        'Upcoming sprint feature enhancements & UI polish',
+        'Secondary endpoint integration & data filtering',
+        'Performance tuning & re-render optimization',
+        'End-to-end QA regression & edge-case checks',
+        'Code cleanup & staging deployment preparation'
       ]
     },
     challenges: 'N/A'
@@ -734,92 +734,92 @@ function buildNexoraModulesAndTasks(items = [], mode = 'planned', fallbackSeeds 
   const list = rawList.length > 0 ? rawList : seedList;
   if (list.length === 0) return { topics: [], tasks: [] };
 
-  const stripVerb = (str) =>
+  const cleanCore = (str) =>
     str
+      .replace(/\b(?:in\s+)?nexora(?:\s+project|\s+company)?\b/gi, '')
       .replace(/^(?:completed|finished|implemented|built|created|developed|integrated|fixed|tested|designed|worked\s+on|work\s+on\s+and\s+implement|updated|reviewed|planned\s+to)\s+/i, '')
+      .replace(/\s+/g, ' ')
       .trim();
 
-  const normalizeVerb = (str, targetMode) => {
-    const bare = stripVerb(str);
+  const formatTopicPoint = (str, targetMode) => {
+    const bare = cleanCore(str) || str.trim();
+    const cap = bare.charAt(0).toUpperCase() + bare.slice(1);
+    if (targetMode === 'completed') {
+      return `Completed ${cap.charAt(0).toLowerCase() + cap.slice(1)} implementation`;
+    }
+    if (targetMode === 'nextday') {
+      return `Follow-up enhancements for ${cap.charAt(0).toLowerCase() + cap.slice(1)}`;
+    }
+    return cap;
+  };
+
+  const formatTaskPoint = (str, targetMode) => {
+    const bare = cleanCore(str) || str.trim();
     const lowBare = bare.charAt(0).toLowerCase() + bare.slice(1);
-    if (targetMode === 'planned' || targetMode === 'nextday') {
-      if (/^(?:develop|build|create|implement|integrate|design|fix|test|setup|configure|update|optimize|review|work|verify|prepare)\b/i.test(str)) {
-        return str.charAt(0).toUpperCase() + str.slice(1);
-      }
-      return `Work on and implement ${lowBare}`;
-    } else {
-      if (/^(?:completed|finished|implemented|built|created|developed|integrated|fixed|tested|designed|verified|deployed|updated|resolved)\b/i.test(str)) {
-        return str.charAt(0).toUpperCase() + str.slice(1);
-      }
-      return `Completed and verified ${lowBare}`;
+    if (targetMode === 'planned') {
+      return `Design, structure, and implement ${lowBare}`;
     }
+    if (targetMode === 'nextday') {
+      return `Extend, test, and refine ${lowBare}`;
+    }
+    return `Delivered and verified ${lowBare}`;
   };
 
-  const toModuleTopic = (str, targetMode) => {
-    const bare = stripVerb(str);
-    const cleanTopic = bare.charAt(0).toUpperCase() + bare.slice(1);
-    if (targetMode === 'planned' || targetMode === 'nextday') {
-      return cleanTopic.toLowerCase().includes('nexora') ? cleanTopic : `Nexora – ${cleanTopic}`;
-    }
-    return `Executed ${cleanTopic.charAt(0).toLowerCase() + cleanTopic.slice(1)} in Nexora`;
-  };
+  const topics = rawList.length > 0 ? rawList.map(item => formatTopicPoint(item, mode)) : [];
+  const tasks = rawList.length > 0 ? rawList.map(item => formatTaskPoint(item, mode)) : [];
 
-  const topics = list.map(item => toModuleTopic(item, mode));
-  const tasks = list.map(item => normalizeVerb(item, mode));
+  const anchor = cleanCore(list[0]) || 'active module';
+  const anchorLow = anchor.charAt(0).toLowerCase() + anchor.slice(1);
+  const secondary = cleanCore(list[Math.min(1, list.length - 1)]) || anchor;
+  const secondaryLow = secondary.charAt(0).toLowerCase() + secondary.slice(1);
 
-  // Ensure minimum 5 points for Planned Today, Completed Today, and Next Day
-  const anchorSource = stripVerb(list[0]);
-  const anchorLower = anchorSource.charAt(0).toLowerCase() + anchorSource.slice(1);
-  const secondarySource = stripVerb(list[Math.min(1, list.length - 1)]);
-  const secondaryLower = secondarySource.charAt(0).toLowerCase() + secondarySource.slice(1);
-
-  const plannedTopicExtras = [
-    `Nexora – Component architecture & state flow for ${anchorLower}`,
-    `Nexora – API data integration & loading handling for ${secondaryLower}`,
-    `Nexora – Input validation & edge-case checks in ${anchorLower}`,
-    `Nexora – Responsive UI alignment & cross-view styling`,
-    `Nexora – Functional testing & build verification`
+  const plannedTopicPool = [
+    `${anchor.charAt(0).toUpperCase() + anchor.slice(1)} – UI structure & component hierarchy`,
+    `${secondary.charAt(0).toUpperCase() + secondary.slice(1)} – Data flow & API binding`,
+    'Client state handling & loading indicators',
+    'Input validation & error handling rules',
+    'Responsive layout & cross-screen alignment'
   ];
-  const plannedTaskExtras = [
-    `Structure modular components and state logic for ${anchorLower}`,
-    `Connect API payloads, responses, and error fallbacks for ${secondaryLower}`,
-    `Add field validations and guard checks across ${anchorLower}`,
-    `Verify responsive layout behavior on desktop and mobile screens`,
-    `Test end-to-end user flow and verify clean updates in Nexora`
+  const plannedTaskPool = [
+    `Build modular UI components and layout for ${anchorLow}`,
+    `Connect API payloads and state updates for ${secondaryLow}`,
+    'Configure loading states, empty views, and error fallbacks',
+    'Implement validation rules and test interactive edge cases',
+    'Verify mobile and desktop responsiveness across views'
   ];
 
-  const completedTopicExtras = [
-    `Implemented core Nexora module logic for ${anchorLower}`,
-    `Integrated API data flow and state updates for ${secondaryLower}`,
-    `Applied responsive layout styling and UI fixes for ${anchorLower}`,
-    `Validated inputs, edge cases, and error states cleanly`,
-    `Reviewed Nexora updates and verified zero runtime warnings`
+  const completedTopicPool = [
+    `Finalized ${anchorLow} layout and component structure`,
+    `Completed ${secondaryLow} API connection and state updates`,
+    'Stabilized loading states and dynamic content rendering',
+    'Resolved validation edge cases and UI alignment issues',
+    'Verified clean build and tested active user flows'
   ];
-  const completedTaskExtras = [
-    `Built and configured UI components for ${anchorLower}`,
-    `Integrated live data handling and state updates for ${secondaryLower}`,
-    `Fixed alignment, styling, and responsiveness issues across views`,
-    `Tested edge-case scenarios and input validation behaviors`,
-    `Verified clean build execution and staged Nexora progress updates`
-  ];
-
-  const nextDayTopicExtras = [
-    `Nexora – Follow-up refinements & testing for ${anchorLower}`,
-    `Nexora – Extended integration & optimization for ${secondaryLower}`,
-    `Nexora – Edge-case validation & UI polish across Nexora screens`,
-    `Nexora – Cross-module compatibility & regression checks`,
-    `Nexora – Staging readiness & code quality verification`
-  ];
-  const nextDayTaskExtras = [
-    `Continue feature refinements and UI enhancements for ${anchorLower}`,
-    `Verify dependent API endpoints and optimize data handling for ${secondaryLower}`,
-    `Address remaining UI polish items and validation edge cases`,
-    `Run end-to-end functional regression checks across active flows`,
-    `Prepare clean commits and review updates with senior leads`
+  const completedTaskPool = [
+    `Developed and styled functional screens for ${anchorLow}`,
+    `Integrated backend responses cleanly for ${secondaryLow}`,
+    'Fixed spacing, alignment, and responsive CSS issues',
+    'Tested user inputs and confirmed zero console errors',
+    'Reviewed updated files and staged daily progress'
   ];
 
-  const tPool = mode === 'completed' ? completedTopicExtras : mode === 'nextday' ? nextDayTopicExtras : plannedTopicExtras;
-  const kPool = mode === 'completed' ? completedTaskExtras : mode === 'nextday' ? nextDayTaskExtras : plannedTaskExtras;
+  const nextDayTopicPool = [
+    `Optimization & UI polish for ${anchorLow}`,
+    `Extended API testing & edge cases for ${secondaryLow}`,
+    'Cross-browser layout & mobile responsiveness review',
+    'Integration alignment with dependent screens',
+    'Code cleanup & staging verification checklist'
+  ];
+  const nextDayTaskPool = [
+    `Refine interactive behavior and edge-case handling for ${anchorLow}`,
+    `Validate error boundaries and API retries for ${secondaryLow}`,
+    'Perform end-to-end regression testing on updated workflows',
+    'Verify UI consistency across light/dark and mobile viewports',
+    'Finalize clean commits and prepare status summary for review'
+  ];
+
+  const tPool = mode === 'completed' ? completedTopicPool : mode === 'nextday' ? nextDayTopicPool : plannedTopicPool;
+  const kPool = mode === 'completed' ? completedTaskPool : mode === 'nextday' ? nextDayTaskPool : plannedTaskPool;
 
   let idx = 0;
   while (topics.length < 5 && idx < tPool.length) {

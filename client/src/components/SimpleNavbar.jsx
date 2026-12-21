@@ -15,31 +15,31 @@ export default function SimpleNavbar({
   const isRealConnected = Boolean(currentUser?.outlook_connected && currentUser?.outlook_email);
 
   return (
-    <header className="bg-gradient-to-r from-[#005a9e] via-[#0078d4] to-indigo-700 dark:from-slate-900 dark:via-slate-900 dark:to-indigo-950 text-white shadow-md border-b border-white/10 dark:border-slate-800 sticky top-0 z-40 px-4 sm:px-6 lg:px-8 py-2.5 backdrop-blur-md">
-      <div className="max-w-[1440px] mx-auto flex items-center justify-between gap-3">
+    <header className="bg-gradient-to-r from-[#005a9e] via-[#0078d4] to-indigo-700 dark:from-slate-900 dark:via-slate-900 dark:to-indigo-950 text-white shadow-md border-b border-white/10 dark:border-slate-800 sticky top-0 z-40 px-3 sm:px-6 lg:px-8 py-2.5 backdrop-blur-md">
+      <div className="max-w-[1400px] mx-auto flex flex-wrap items-center justify-between gap-2">
         {/* Microsoft Outlook Brand & Active Project */}
-        <div className="flex items-center space-x-3">
-          <div className="w-9 h-9 rounded-xl bg-white/15 backdrop-blur-sm border border-white/20 flex items-center justify-center text-white shadow-inner">
-            <Mail className="w-5 h-5" />
+        <div className="flex items-center space-x-2.5 min-w-0">
+          <div className="w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-white/15 backdrop-blur-sm border border-white/20 flex items-center justify-center text-white shadow-inner flex-shrink-0">
+            <Mail className="w-4 h-4 sm:w-5 sm:h-5" />
           </div>
-          <div>
+          <div className="min-w-0">
             <div className="flex items-center space-x-2">
-              <span className="font-bold text-base tracking-tight">
-                MailCraft <span className="font-light text-blue-100">AI Studio</span>
+              <span className="font-bold text-sm sm:text-base tracking-tight truncate">
+                MailCraft <span className="font-light text-blue-100">AI</span>
               </span>
-              <span className="inline-flex items-center text-[10px] uppercase font-bold px-2 py-0.5 rounded-full bg-emerald-400/20 border border-emerald-300/40 text-emerald-100 tracking-wider">
-                <span className="w-1.5 h-1.5 rounded-full bg-emerald-300 mr-1.5 animate-pulse" />
-                Nexora Project
+              <span className="inline-flex items-center text-[10px] uppercase font-bold px-2 py-0.5 rounded-full bg-emerald-400/20 border border-emerald-300/40 text-emerald-100 tracking-wider flex-shrink-0">
+                <span className="w-1.5 h-1.5 rounded-full bg-emerald-300 mr-1 animate-pulse" />
+                Nexora
               </span>
             </div>
-            <p className="text-[11px] text-blue-100/90 hidden sm:block">
-              Voice-to-EOD Table Assistant &amp; Automated Outlook Dispatch
+            <p className="text-[11px] text-blue-100/90 hidden md:block">
+              Voice-to-EOD Table Assistant &amp; Outlook Dispatch
             </p>
           </div>
         </div>
 
         {/* Right Controls */}
-        <div className="flex items-center space-x-2 sm:space-x-3">
+        <div className="flex items-center space-x-1.5 sm:space-x-2.5 flex-shrink-0">
           {onToggleTheme && (
             <button
               type="button"

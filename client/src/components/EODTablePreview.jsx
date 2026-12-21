@@ -326,10 +326,10 @@ export default function EODTablePreview({
           <div className="overflow-x-auto rounded-lg">
             <table
               border="1"
-              borderColor="#000000"
+              bordercolor="#000000"
               cellPadding="10"
               cellSpacing="0"
-              className="w-full text-xs text-left"
+              className="w-full min-w-[520px] text-xs text-left"
               style={{
                 borderCollapse: 'collapse',
                 width: '100%',

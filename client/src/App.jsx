@@ -869,10 +869,10 @@ export default function App() {
           </div>
         </section>
 
-        {/* Simple Two-Column Layout: Left Prompt Box + Right Nexora EOD Table */}
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+        {/* Simple Two-Column Layout (Stacks cleanly on tablet/mobile, side-by-side on desktop) */}
+        <div className="grid grid-cols-1 xl:grid-cols-12 gap-5 items-start">
           {/* Left: Simple Voice + Chat Prompt Box */}
-          <div className="lg:col-span-5 lg:sticky lg:top-20">
+          <div className="xl:col-span-5 xl:sticky xl:top-20">
             <VoiceChatBox
               onAnalyzeInput={handleVoiceOrChatAnalyze}
               chatMessages={chatMessages}
@@ -882,7 +882,7 @@ export default function App() {
           </div>
 
           {/* Right: EOD Table & Outlook Dispatch */}
-          <div className="lg:col-span-7">
+          <div className="xl:col-span-7 min-w-0">
             <section className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl shadow-sm overflow-hidden">
               <div className="px-4 py-3 bg-slate-50/80 dark:bg-slate-950/60 border-b border-slate-200 dark:border-slate-800 flex flex-wrap items-center justify-between gap-2">
                 <div className="flex items-center space-x-2">
@@ -1045,52 +1045,54 @@ export default function App() {
                   </div>
 
                   {/* Dispatch Actions */}
-                  <div className="pt-3 border-t border-slate-200 dark:border-slate-800 grid grid-cols-2 sm:grid-cols-5 gap-2">
-                    <button
-                      type="button"
-                      onClick={handleOpenInChromeOutlook}
-                      className="col-span-2 sm:col-span-2 flex items-center justify-center space-x-1.5 px-3 py-2.5 rounded-xl bg-blue-50 dark:bg-blue-950/60 hover:bg-blue-100 border-2 border-[#0078d4] text-xs font-bold text-[#0078d4] dark:text-sky-300 transition-colors"
-                    >
-                      <Globe className="w-4 h-4" />
-                      <span>Open Web Outlook</span>
-                    </button>
+                  <div className="pt-3 border-t border-slate-200 dark:border-slate-800 space-y-2">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2">
+                      <button
+                        type="button"
+                        onClick={handleOpenInChromeOutlook}
+                        className="flex items-center justify-center space-x-1.5 px-3 py-2.5 rounded-xl bg-blue-50 dark:bg-blue-950/60 hover:bg-blue-100 border-2 border-[#0078d4] text-xs font-bold text-[#0078d4] dark:text-sky-300 transition-colors"
+                      >
+                        <Globe className="w-4 h-4 flex-shrink-0" />
+                        <span>Open Web Outlook</span>
+                      </button>
 
-                    <button
-                      type="button"
-                      onClick={handleSendDirect}
-                      disabled={isSending || selectedTo.length === 0}
-                      className="flex items-center justify-center space-x-1.5 px-3 py-2.5 rounded-xl bg-[#0078d4] hover:bg-[#106ebe] text-white text-xs font-bold disabled:opacity-50 transition-colors"
-                    >
-                      <Send className="w-3.5 h-3.5" />
-                      <span>{isSending ? 'Sending...' : 'Send Now'}</span>
-                    </button>
+                      <button
+                        type="button"
+                        onClick={handleSendDirect}
+                        disabled={isSending || selectedTo.length === 0}
+                        className="flex items-center justify-center space-x-1.5 px-3 py-2.5 rounded-xl bg-[#0078d4] hover:bg-[#106ebe] text-white text-xs font-bold disabled:opacity-50 transition-colors"
+                      >
+                        <Send className="w-3.5 h-3.5 flex-shrink-0" />
+                        <span>{isSending ? 'Sending...' : 'Send Now'}</span>
+                      </button>
 
-                    <button
-                      type="button"
-                      onClick={handleSaveDraft}
-                      disabled={isSavingDraft || (!subject && !body)}
-                      className="flex items-center justify-center space-x-1.5 px-3 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 text-xs font-bold text-slate-800 dark:text-slate-200 disabled:opacity-50 transition-colors"
-                    >
-                      <FileText className="w-3.5 h-3.5 text-[#0078d4]" />
-                      <span>{isSavingDraft ? 'Saving...' : 'Draft'}</span>
-                    </button>
+                      <button
+                        type="button"
+                        onClick={handleSaveDraft}
+                        disabled={isSavingDraft || (!subject && !body)}
+                        className="flex items-center justify-center space-x-1.5 px-3 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 text-xs font-bold text-slate-800 dark:text-slate-200 disabled:opacity-50 transition-colors"
+                      >
+                        <FileText className="w-3.5 h-3.5 text-[#0078d4] flex-shrink-0" />
+                        <span>{isSavingDraft ? 'Saving...' : 'Save Draft'}</span>
+                      </button>
 
-                    <button
-                      type="button"
-                      onClick={() => setScheduleModalOpen(true)}
-                      disabled={selectedTo.length === 0}
-                      className="flex items-center justify-center space-x-1.5 px-3 py-2.5 rounded-xl bg-amber-50 dark:bg-amber-950/50 hover:bg-amber-100 border border-amber-300 dark:border-amber-800 text-xs font-bold text-amber-900 dark:text-amber-200 disabled:opacity-50 transition-colors"
-                    >
-                      <Clock className="w-3.5 h-3.5 text-amber-600" />
-                      <span>Schedule</span>
-                    </button>
+                      <button
+                        type="button"
+                        onClick={() => setScheduleModalOpen(true)}
+                        disabled={selectedTo.length === 0}
+                        className="flex items-center justify-center space-x-1.5 px-3 py-2.5 rounded-xl bg-amber-50 dark:bg-amber-950/50 hover:bg-amber-100 border border-amber-300 dark:border-amber-800 text-xs font-bold text-amber-900 dark:text-amber-200 disabled:opacity-50 transition-colors"
+                      >
+                        <Clock className="w-3.5 h-3.5 text-amber-600 flex-shrink-0" />
+                        <span>Schedule</span>
+                      </button>
+                    </div>
 
                     <button
                       type="button"
                       onClick={handleDownloadEmlDraft}
-                      className="col-span-2 sm:col-span-5 flex items-center justify-center space-x-1.5 px-3 py-2 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 hover:bg-emerald-100 border border-emerald-300 dark:border-emerald-800 text-xs font-bold text-emerald-900 dark:text-emerald-200 transition-colors"
+                      className="w-full flex items-center justify-center space-x-1.5 px-3 py-2 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 hover:bg-emerald-100 border border-emerald-300 dark:border-emerald-800 text-xs font-bold text-emerald-900 dark:text-emerald-200 transition-colors"
                     >
-                      <Download className="w-3.5 h-3.5 text-emerald-700" />
+                      <Download className="w-3.5 h-3.5 text-emerald-700 flex-shrink-0" />
                       <span>Download Outlook .eml File (Opens directly with HTML Table)</span>
                     </button>
                   </div>
