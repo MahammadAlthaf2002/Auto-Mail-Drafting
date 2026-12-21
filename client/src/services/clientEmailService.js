@@ -737,25 +737,33 @@ function buildNexoraModulesAndTasks(items = [], mode = 'planned', fallbackSeeds 
   const cleanCore = (str) =>
     str
       .replace(/\b(?:in\s+)?nexora(?:\s+project|\s+company)?\b/gi, '')
+      .replace(/^(?:today\s+|i\s+have\s+|i\s+|we\s+have\s+|we\s+)/i, '')
       .replace(/^(?:completed|finished|implemented|built|created|developed|integrated|fixed|tested|designed|worked\s+on|work\s+on\s+and\s+implement|updated|reviewed|planned\s+to)\s+/i, '')
       .replace(/\s+/g, ' ')
       .trim();
 
+  const lowerPreserveAcronym = (str) => {
+    if (!str) return '';
+    if (/^[A-Z]{2,}/.test(str)) return str;
+    return str.charAt(0).toLowerCase() + str.slice(1);
+  };
+
   const formatTopicPoint = (str, targetMode) => {
     const bare = cleanCore(str) || str.trim();
     const cap = bare.charAt(0).toUpperCase() + bare.slice(1);
+    const lowerSafe = lowerPreserveAcronym(cap);
     if (targetMode === 'completed') {
-      return `Completed ${cap.charAt(0).toLowerCase() + cap.slice(1)} implementation`;
+      return `Completed ${lowerSafe} implementation`;
     }
     if (targetMode === 'nextday') {
-      return `Follow-up enhancements for ${cap.charAt(0).toLowerCase() + cap.slice(1)}`;
+      return `Follow-up enhancements for ${lowerSafe}`;
     }
     return cap;
   };
 
   const formatTaskPoint = (str, targetMode) => {
     const bare = cleanCore(str) || str.trim();
-    const lowBare = bare.charAt(0).toLowerCase() + bare.slice(1);
+    const lowBare = lowerPreserveAcronym(bare);
     if (targetMode === 'planned') {
       return `Design, structure, and implement ${lowBare}`;
     }
@@ -769,9 +777,9 @@ function buildNexoraModulesAndTasks(items = [], mode = 'planned', fallbackSeeds 
   const tasks = rawList.length > 0 ? rawList.map(item => formatTaskPoint(item, mode)) : [];
 
   const anchor = cleanCore(list[0]) || 'active module';
-  const anchorLow = anchor.charAt(0).toLowerCase() + anchor.slice(1);
+  const anchorLow = lowerPreserveAcronym(anchor);
   const secondary = cleanCore(list[Math.min(1, list.length - 1)]) || anchor;
-  const secondaryLow = secondary.charAt(0).toLowerCase() + secondary.slice(1);
+  const secondaryLow = lowerPreserveAcronym(secondary);
 
   const plannedTopicPool = [
     `${anchor.charAt(0).toUpperCase() + anchor.slice(1)} – UI structure & component hierarchy`,
