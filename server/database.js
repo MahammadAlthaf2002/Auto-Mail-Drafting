@@ -172,18 +172,18 @@ function initDatabase() {
   // Seed initial weekly task sheet from Prasanna Gunji if none exists
   const sheetCount = db.prepare('SELECT COUNT(*) as count FROM weekly_task_sheets').get();
   if (sheetCount.count === 0) {
-    const sheetId = 'sheet-active-w42';
+    const sheetId = 'sheet-nexora-active';
     db.prepare(`
       INSERT INTO weekly_task_sheets (id, sheet_name, sender_email, recipient_lead, technology, raw_email_text, sync_source, total_days, is_active)
       VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1)
     `).run(
       sheetId,
-      'Web Development Weekly Curriculum (React) - Curated by Prasanna Gunji',
+      'Nexora Project Weekly Sprint (Monday - Friday)',
       'prasanna.gunji@nybinfotech.com',
       'nafisa.khanam@nybinfotech.com',
       'Web Development',
-      'Weekly task sheet received from Prasanna Gunji (Senior Technical Lead) via Outlook inbox.',
-      'Outlook Inbox Sync (prasanna.gunji@nybinfotech.com)',
+      'Nexora project sprint plan (Monday to Friday).',
+      'Nexora Live Project',
       5
     );
 
@@ -192,165 +192,50 @@ function initDatabase() {
       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     `);
 
-    // Day 1 (Monday)
-    insertDay.run(
-      'day-w42-d1', sheetId, 1, 'Monday', 0, '',
-      JSON.stringify([
-        'React core library architecture, virtual DOM reconciliation, and JSX syntax rules',
-        'Functional components structure and unidirectional props data passing',
-        'State initialization and dynamic state updates using useState hook',
-        'Component modularity, directory hierarchy, and CSS modules configuration'
-      ]),
-      JSON.stringify([
-        'Initialized modern React application environment using Vite and npm',
-        'Created modular UI layout containing Header, Navbar, and Content container',
-        'Built reusable navigation bar component with interactive hover states',
-        'Committed Day 1 code structure to team Git repository and pushed branch'
-      ]),
-      JSON.stringify([
-        'Understood React virtual DOM reconciliation and modern JSX compilation rules',
-        'Built functional components and established props communication pipeline',
-        'Implemented useState hook to manage dynamic component-level state changes',
-        'Structured modular folder architecture with isolated CSS styling rules',
-        'Verified component hierarchy and eliminated browser console warnings'
-      ]),
-      JSON.stringify([
-        'Setup clean React project boilerplate with Vite and configured npm scripts',
-        'Constructed modular layout architecture with Header, Navbar, and Content area',
-        'Developed reusable navigation components with responsive styling',
-        'Tested props passing and verified UI responsiveness on various resolutions',
-        'Pushed Day 1 clean code commit to NYBinfotech team repository'
-      ])
-    );
+    const nexoraDays = [
+      {
+        num: 1, name: 'Monday',
+        tc: ['Core application shell layout and navigation header setup', 'Reusable dashboard card components and clean grid structure', 'REST API service integration for loading primary records', 'Client state management with loading and error fallbacks', 'Responsive desktop and mobile layout styling checks'],
+        at: ['Designed and built the main application shell and sidebar layout', 'Connected backend API endpoints to display live project data', 'Configured loading skeleton indicators and empty-state banners', 'Added responsive breakpoints for mobile and tablet viewports', 'Verified clean local build and pushed Monday progress updates'],
+        cr: ['Completed primary dashboard layout and navigation controls', 'Finalized REST API service integration for core records', 'Stabilized loading states and error fallback views', 'Applied responsive styling across desktop and mobile screens', 'Verified zero console errors across active workflows'],
+        ct: ['Built clean dashboard interface with reusable UI components', 'Integrated live backend endpoints and verified JSON payloads', 'Resolved spacing and alignment issues on smaller viewports', 'Tested state transitions during loading and error scenarios', 'Committed Monday development milestones to team branch']
+      },
+      {
+        num: 2, name: 'Tuesday',
+        tc: ['Interactive form controls and multi-field state handling', 'Client-side input validation and inline error messaging', 'Dynamic search filtering and table sorting controls', 'User profile details view and edit workflow setup', 'Cross-component data synchronization and cleanup'],
+        at: ['Built user profile creation and edit form interfaces', 'Implemented field validation rules and clear alert messages', 'Added instant search and category filters to data tables', 'Tested form submission payloads and state reset behavior', 'Reviewed updated UI components and staged Tuesday commits'],
+        cr: ['Completed profile management form layout and validation rules', 'Implemented real-time search filtering across data views', 'Configured inline validation alerts for required fields', 'Synchronized form submission states with UI feedback toasts', 'Tested cross-browser behavior and pushed Tuesday updates'],
+        ct: ['Developed responsive user profile and onboarding forms', 'Connected search input state to filter displayed records', 'Verified form validation handling for edge-case inputs', 'Fixed minor alignment glitches in form action buttons', 'Staged clean Tuesday feature updates for team review']
+      },
+      {
+        num: 3, name: 'Wednesday',
+        tc: ['Role-based access guards and conditional view rendering', 'Pagination and server-side query parameter integration', 'Toast notification system and confirmation dialog flows', 'Data export formatting and clipboard copy utilities', 'API error recovery and retry flow improvements'],
+        at: ['Implemented permission-based UI controls for user roles', 'Integrated pagination parameters with the backend list API', 'Added confirmation dialogs before destructive delete actions', 'Configured structured data copy and export helpers', 'Tested network retry flows and pushed Wednesday commits'],
+        cr: ['Finalized role-based access rendering across main views', 'Completed paginated API fetching and page switch controls', 'Integrated clean toast notifications and confirmation modals', 'Stabilized clipboard export utilities across modern browsers', 'Verified API failure recovery and pushed clean updates'],
+        ct: ['Built role checks to protect admin-only action buttons', 'Connected pagination controls with live backend queries', 'Added confirmation prompts to prevent accidental deletions', 'Tested rich copy-paste export workflows end to end', 'Committed and pushed Wednesday milestone updates']
+      },
+      {
+        num: 4, name: 'Thursday',
+        tc: ['Performance optimization and memoized list rendering', 'Theme persistence using browser local storage', 'Modal accessibility, keyboard shortcuts, and focus management', 'File attachment upload validation and preview chips', 'UI polish across light and dark workspace themes'],
+        at: ['Optimized heavy list filtering to eliminate UI lag', 'Configured persistent light and dark theme preferences', 'Added keyboard submit shortcuts and modal focus handling', 'Implemented attachment upload checks and preview badges', 'Verified visual consistency across light and dark modes'],
+        cr: ['Completed rendering optimization on large data lists', 'Finalized persistent theme switching across browser reloads', 'Enhanced modal accessibility and keyboard navigation', 'Stabilized attachment upload handling and file previews', 'Verified visual polish across light and dark themes'],
+        ct: ['Improved filtering responsiveness on multi-row tables', 'Persisted user theme selection cleanly in localStorage', 'Added Enter-key shortcuts and escape handling in modals', 'Tested file attachment uploads and removal controls', 'Staged clean Thursday performance and UI refinements']
+      },
+      {
+        num: 5, name: 'Friday',
+        tc: ['End-to-end sprint regression testing across all modules', 'Production bundle optimization and asset verification', 'Cross-viewport QA checks on mobile and desktop screens', 'Code cleanup and removal of unused helper logic', 'Weekly release summary preparation and staging deployment'],
+        at: ['Executed complete functional regression checks across screens', 'Verified production build bundle size and zero warnings', 'Fixed final responsive spacing tweaks on mobile viewports', 'Cleaned up codebase and standardized component structure', 'Prepared weekly release build and pushed final updates'],
+        cr: ['Completed full sprint regression testing across workflows', 'Verified clean production build with zero bundle errors', 'Finalized responsive layout QA on desktop and mobile', 'Completed code cleanup and utility standardization', 'Prepared final weekly deliverables for team sign-off'],
+        ct: ['Tested all primary user journeys from input to export', 'Generated and verified clean production Vite bundle', 'Resolved remaining responsive layout edge cases', 'Removed redundant code and verified linter checks', 'Pushed final Friday commits for staging deployment']
+      }
+    ];
 
-    // Day 2 (Tuesday)
-    insertDay.run(
-      'day-w42-d2', sheetId, 2, 'Tuesday', 0, '',
-      JSON.stringify([
-        'Synthetic event handling system (onClick, onChange, onSubmit) in React',
-        'Controlled vs uncontrolled components pattern for form inputs management',
-        'Multi-field form state aggregation using single state object and computed keys',
-        'Real-time client-side form validation rules and interactive error rendering'
-      ]),
-      JSON.stringify([
-        'Constructed responsive user onboarding and profile registration form',
-        'Implemented real-time input validation with red alert error indicators',
-        'Configured custom form submit pipeline with structured payload logging',
-        'Tested form state reset workflow and pushed clean updates to GitHub'
-      ]),
-      JSON.stringify([
-        'Mastered React synthetic event handling for buttons, forms, and keyboard events',
-        'Implemented controlled form pattern with state synchronization across inputs',
-        'Managed multi-input state cleanly using computed object property names',
-        'Added real-time input validation with conditional alert indicators',
-        'Practiced callback function propagation from parent to child form controls'
-      ]),
-      JSON.stringify([
-        'Developed complete user registration form interface with responsive grid',
-        'Applied email regex validation and mandatory field error banners',
-        'Configured submit event interceptor with formatted payload display',
-        'Styled form components using responsive CSS flexbox layout rules',
-        'Verified form validation logic and pushed Tuesday updates to Git'
-      ])
-    );
-
-    // Day 3 (Wednesday)
-    insertDay.run(
-      'day-w42-d3', sheetId, 3, 'Wednesday', 0, '',
-      JSON.stringify([
-        'Component lifecycle mechanisms and useEffect hook execution phases',
-        'Managing dependency arrays (mount-only vs reactive state dependencies)',
-        'Asynchronous data fetching from REST API endpoints using async/await',
-        'Managing loading indicators, error catch boundaries, and empty state views',
-        'Cleanup functions in useEffect to unmount timers and event listeners'
-      ]),
-      JSON.stringify([
-        'Integrated live REST API endpoint for retrieving dynamic records list',
-        'Added animated loading skeleton loader during asynchronous fetch requests',
-        'Implemented network error catch block with user-friendly retry button',
-        'Built instant search filter to filter retrieved records in real-time',
-        'Documented API response interface and reviewed data flow with mentor'
-      ]),
-      JSON.stringify([
-        'Understood useEffect lifecycle phases for initial mount, update, and unmount',
-        'Mastered dependency array controls to prevent unnecessary re-fetching',
-        'Handled asynchronous API communication using modern async/await syntax',
-        'Structured three-state data fetching pattern: loading, success, and error',
-        'Implemented cleanup functions to safely cancel active subscriptions and timers'
-      ]),
-      JSON.stringify([
-        'Connected React frontend to REST API endpoint for live records retrieval',
-        'Designed animated skeleton placeholder during network loading latency',
-        'Added error boundary and alert banners for server downtime recovery',
-        'Created real-time search input that filters table rows instantaneously',
-        'Documented API schema and pushed Wednesday code updates to team branch'
-      ])
-    );
-
-    // Day 4 (Thursday)
-    insertDay.run(
-      'day-w42-d4', sheetId, 4, 'Thursday', 0, '',
-      JSON.stringify([
-        'Performance optimization with useMemo hook for expensive array calculations',
-        'useCallback hook to preserve function references across component renders',
-        'useRef hook for direct DOM access, input focus, and mutable state storage',
-        'React Context API setup (createContext, Provider) to eliminate props drilling',
-        'Architecting custom React hooks to isolate reusable business logic'
-      ]),
-      JSON.stringify([
-        'Constructed global AuthContext provider to distribute session state',
-        'Authored custom useFetch hook to standardize all project API calls',
-        'Memoized filtered data calculations using useMemo to reduce re-renders',
-        'Profiled component render counts using React Developer Tools in Chrome'
-      ]),
-      JSON.stringify([
-        'Learned memoization patterns with useMemo to cache expensive computations',
-        'Mastered useCallback to maintain referential stability for function props',
-        'Understood useRef for persisting mutable values without triggering re-renders',
-        'Eliminated props drilling across nested components using React Context API',
-        'Architected custom reusable React hooks to encapsulate business logic'
-      ]),
-      JSON.stringify([
-        'Constructed global AuthContext provider to distribute session credentials',
-        'Authored custom useFetch hook to standardize HTTP calls across the project',
-        'Memoized filtered data calculations using useMemo to optimize render time',
-        'Profiled component render counts using React Developer Tools in Chrome',
-        'Refactored deeply nested components and pushed Thursday commit to Git'
-      ])
-    );
-
-    // Day 5 (Friday)
-    insertDay.run(
-      'day-w42-d5', sheetId, 5, 'Friday', 0, '',
-      JSON.stringify([
-        'React Router v6 implementation: BrowserRouter, Routes, and Route tags',
-        'Configuring dynamic URL path parameters with useParams and useSearchParams',
-        'Programmatic view navigation and redirects using useNavigate hook',
-        'Nested sub-routes, Outlet placeholder views, and 404 fallback routing',
-        'Production asset build optimization, tree-shaking, and staging deployment'
-      ]),
-      JSON.stringify([
-        'Configured multi-page router with protected dashboard route guards',
-        'Designed active navigation link indicators and breadcrumbs navigation bar',
-        'Executed production build test (npm run build) and audited bundle size',
-        'Deployed build candidate to cloud staging server for QA verification',
-        'Compiled weekly progress documentation and staged reference progress files'
-      ]),
-      JSON.stringify([
-        'Learned single-page application client-side routing with React Router v6',
-        'Mastered dynamic route matching and reading URL query parameters',
-        'Implemented protected route wrappers to guard authenticated view access',
-        'Structured nested layouts with Outlet placeholders for shared headers',
-        'Understood production build compilation, chunk splitting, and tree-shaking'
-      ]),
-      JSON.stringify([
-        'Configured multi-page router with protected dashboard route guards',
-        'Designed active navigation link indicators and breadcrumbs navigation bar',
-        'Executed production build test (npm run build) and audited bundle size',
-        'Deployed build candidate to cloud staging server for QA verification',
-        'Compiled weekly progress documentation and staged reference progress files'
-      ])
-    );
+    for (const d of nexoraDays) {
+      insertDay.run(
+        `day-nexora-${d.num}`, sheetId, d.num, d.name, 0, '',
+        JSON.stringify(d.tc), JSON.stringify(d.at), JSON.stringify(d.cr), JSON.stringify(d.ct)
+      );
+    }
   }
 
   // Ensure Syed Mahammad Althaf profile details are up to date
