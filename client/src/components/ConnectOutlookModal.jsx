@@ -22,8 +22,6 @@ export default function ConnectOutlookModal({
   onSaveCredentials, 
   onDisconnect 
 }) {
-  if (!isOpen) return null;
-
   // Tabs: 'device' (Microsoft Sign-In No Password), 'password' (App Password), 'otp' (OTP)
   const [authMode, setAuthMode] = useState('device');
   const [email, setEmail] = useState(currentUser?.outlook_email || currentUser?.email || '');
@@ -54,7 +52,9 @@ export default function ConnectOutlookModal({
     return () => {
       if (pollIntervalRef.current) clearInterval(pollIntervalRef.current);
     };
-  }, [isOpen, authMode]);
+  }, [isOpen, authMode, isConnected]);
+
+  if (!isOpen) return null;
 
   const initMicrosoftDeviceLogin = async () => {
     setIsRequestingDevice(true);

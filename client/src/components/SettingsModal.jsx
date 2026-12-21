@@ -19,8 +19,6 @@ export default function SettingsModal({
   currentUser, 
   onSaveSettings 
 }) {
-  if (!isOpen) return null;
-
   const [tenantId, setTenantId] = useState(currentUser?.outlook_tenant_id || 'common');
   const [clientId, setClientId] = useState(currentUser?.outlook_client_id || '');
   const [accessToken, setAccessToken] = useState(currentUser?.outlook_access_token || '');
@@ -28,6 +26,8 @@ export default function SettingsModal({
   const [apiKey, setApiKey] = useState('');
   const [isTesting, setIsTesting] = useState(false);
   const [testResult, setTestResult] = useState(null);
+
+  if (!isOpen) return null;
 
   const handleTestConnection = () => {
     setIsTesting(true);

@@ -17,18 +17,19 @@ export default function ScheduleModal({
   toCount, 
   ccCount 
 }) {
-  if (!isOpen) return null;
-
   const getInitialTime = () => {
     const d = new Date();
     d.setHours(18, 30, 0, 0); // 6:30 PM
     if (d.getTime() < Date.now()) {
       d.setDate(d.getDate() + 1);
     }
-    return d.toISOString().slice(0, 16);
+    const tzOffsetMs = d.getTimezoneOffset() * 60000;
+    return new Date(d.getTime() - tzOffsetMs).toISOString().slice(0, 16);
   };
 
   const [scheduledDateTime, setScheduledDateTime] = useState(getInitialTime);
+
+  if (!isOpen) return null;
 
   const calculateTimeDiff = () => {
     const target = new Date(scheduledDateTime).getTime();

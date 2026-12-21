@@ -188,10 +188,6 @@ export default function App() {
     setTimeout(() => setToast(null), 6000);
   };
 
-  useEffect(() => {
-    fetchInitialData();
-  }, []);
-
   const fetchInitialData = async (userId = null) => {
     try {
       const headers = userId ? { 'x-user-id': userId } : {};
@@ -229,6 +225,10 @@ export default function App() {
       console.warn('Backend API unavailable, using autonomous offline client data:', err);
     }
   };
+
+  useEffect(() => {
+    fetchInitialData();
+  }, []);
 
   const handleScheduleUpdated = (days) => {
     if (Array.isArray(days) && days.length > 0) {
@@ -389,11 +389,11 @@ export default function App() {
         method: 'POST',
         headers: { 'x-user-id': currentUser?.id || 'usr-althaf' }
       });
-      const data = await res.json();
-      if (data.success) {
+      const data = res && res.ok ? await res.json().catch(() => null) : null;
+      if (data?.success) {
         showToast(`Synced: ${data.sheet?.title || 'Inbox Tasks'}`);
       } else {
-        showToast(data.error || 'Could not sync inbox tasks', 'error');
+        showToast(data?.error || 'Could not sync inbox tasks', 'error');
       }
     } catch (err) {
       showToast('Error communicating with inbox sync service', 'error');
@@ -526,8 +526,8 @@ export default function App() {
         })
       });
 
-      const data = await res.json();
-      if (data.success) {
+      const data = res && res.ok ? await res.json().catch(() => null) : null;
+      if (data?.success) {
         const timeStr = new Date(scheduledTime).toLocaleTimeString([], {
           hour: '2-digit',
           minute: '2-digit'
@@ -535,7 +535,7 @@ export default function App() {
         showToast(`Email scheduled for ${timeStr}`);
         refreshMailbox();
       } else {
-        showToast(data.error || 'Failed to schedule email', 'error');
+        showToast(data?.error || 'Failed to schedule email', 'error');
       }
     } catch (err) {
       showToast('Error scheduling email', 'error');
@@ -570,16 +570,16 @@ export default function App() {
         })
       });
 
-      const data = await res.json();
-      if (data.success) {
+      const data = res && res.ok ? await res.json().catch(() => null) : null;
+      if (data?.success) {
         showToast(
-          data.result.realEmailSent
+          data.result?.realEmailSent
             ? `Email sent from ${data.result.from}!`
             : 'Email processed (Connect Outlook credentials above to send live)'
         );
         refreshMailbox();
       } else {
-        showToast(data.error || 'Failed to send email via Outlook', 'error');
+        showToast(data?.error || 'Failed to send email via Outlook', 'error');
       }
     } catch (err) {
       showToast('Error sending email via Outlook', 'error');

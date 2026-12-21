@@ -699,6 +699,7 @@ function splitSpokenList(rawSegment) {
     let clean = part
       .replace(/^(?:so\s+|okay\s+|well\s+|basically\s+|actually\s+|today\s+)/i, '')
       .replace(/^(?:under\s+(?:this\s+)?(?:planned|completed|pending|next\s*day)\s*(?:tasks?)?\s*[:,-]?\s*)/i, '')
+      .replace(/^(?:planned\s*(?:tasks?)?|completed\s*(?:tasks?)?|pending\s*(?:tasks?|work)?|next\s*day\s*(?:plan|tasks?)?|challenges?|blockers?)\s*[:,-]\s*/i, '')
       .replace(/^(?:in\s+nexora(?:\s+project)?\s*[:,-]?\s*)/i, '')
       .replace(/^(?:i\s+(?:have\s+done|have\s+worked\s+on|have\s+completed|have\s+planned|have|had|did|worked\s+on|completed|finished|planned|was\s+working\s+on|will\s+work\s+on|will\s+do|am\s+going\s+to)\s+)/i, '')
       .replace(/^(?:we\s+(?:have|had|did|worked\s+on|completed|planned)\s+)/i, '')
