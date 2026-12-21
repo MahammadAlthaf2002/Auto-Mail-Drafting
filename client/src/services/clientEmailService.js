@@ -131,32 +131,32 @@ export const defaultWeeklyDays = [
     isHoliday: 0,
     holidayReason: '',
     topicsCovered: [
-      'React core architecture, virtual DOM reconciliation, and JSX syntax rules',
-      'Functional components structure and unidirectional props data passing',
-      'useState hook fundamentals, state immutability, and state setter dispatchers',
-      'Conditional rendering patterns (ternary operators, short-circuit evaluation)',
-      'List rendering with dynamic map and mandatory unique key assignments'
+      'Core application shell layout and navigation header setup',
+      'Reusable dashboard card components and clean grid structure',
+      'REST API service integration for loading primary records',
+      'Client state management with loading and error fallbacks',
+      'Responsive desktop and mobile layout styling checks'
     ],
     assignedTasks: [
-      'Initialized Vite React application workspace and organized component structure',
-      'Created modular Header, Sidebar, and Content dashboard layout components',
-      'Implemented dynamic counter and toggle visibility controls with useState',
-      'Structured dynamic product catalog list rendering from mock JSON data',
-      'Committed Day 1 milestones to Git repository and verified clean build'
+      'Designed and built the main application shell and sidebar layout',
+      'Connected backend API endpoints to display live project data',
+      'Configured loading skeleton indicators and empty-state banners',
+      'Added responsive breakpoints for mobile and tablet viewports',
+      'Verified clean local build and pushed Monday progress updates'
     ],
     completedReact: [
-      'Understood React virtual DOM diffing algorithm and component rendering lifecycle',
-      'Built reusable functional components with structured prop types and destructuring',
-      'Mastered useState hook for component-level local state management',
-      'Implemented clean conditional rendering using logical AND and ternary checks',
-      'Learned best practices for unique key props during dynamic list mapping'
+      'Completed primary dashboard layout and navigation controls',
+      'Finalized REST API service integration for core records',
+      'Stabilized loading states and error fallback views',
+      'Applied responsive styling across desktop and mobile screens',
+      'Verified zero console errors across active workflows'
     ],
     completedTasks: [
-      'Configured modern React project with Vite development server and Tailwind CSS',
-      'Built multi-section dashboard layout including header and navigation sidebar',
-      'Implemented interactive state counter with increment, decrement, and reset controls',
-      'Rendered responsive data cards list dynamically with array map operations',
-      'Pushed clean Monday development milestones and verified build outputs'
+      'Built clean dashboard interface with reusable UI components',
+      'Integrated live backend endpoints and verified JSON payloads',
+      'Resolved spacing and alignment issues on smaller viewports',
+      'Tested state transitions during loading and error scenarios',
+      'Committed Monday development milestones to team branch'
     ]
   },
   {
@@ -166,30 +166,32 @@ export const defaultWeeklyDays = [
     isHoliday: 0,
     holidayReason: '',
     topicsCovered: [
-      'Synthetic event handling system (onClick, onChange, onSubmit) in React',
-      'Controlled vs uncontrolled components pattern for form inputs management',
-      'Multi-field form state aggregation using single state object and computed keys',
-      'Real-time client-side form validation rules and interactive error rendering'
+      'Interactive form controls and multi-field state handling',
+      'Client-side input validation and inline error messaging',
+      'Dynamic search filtering and table sorting controls',
+      'User profile details view and edit workflow setup',
+      'Cross-component data synchronization and cleanup'
     ],
     assignedTasks: [
-      'Constructed responsive user onboarding and profile registration form',
-      'Implemented real-time input validation with red alert error indicators',
-      'Configured custom form submit pipeline with structured payload logging',
-      'Tested form state reset workflow and pushed clean updates to GitHub'
+      'Built user profile creation and edit form interfaces',
+      'Implemented field validation rules and clear alert messages',
+      'Added instant search and category filters to data tables',
+      'Tested form submission payloads and state reset behavior',
+      'Reviewed updated UI components and staged Tuesday commits'
     ],
     completedReact: [
-      'Mastered React synthetic event handling for buttons, forms, and keyboard events',
-      'Implemented controlled form pattern with state synchronization across inputs',
-      'Managed multi-input state cleanly using computed object property names',
-      'Added real-time input validation with conditional alert indicators',
-      'Practiced callback function propagation from parent to child form controls'
+      'Completed profile management form layout and validation rules',
+      'Implemented real-time search filtering across data views',
+      'Configured inline validation alerts for required fields',
+      'Synchronized form submission states with UI feedback toasts',
+      'Tested cross-browser behavior and pushed Tuesday updates'
     ],
     completedTasks: [
-      'Developed complete user registration form interface with responsive grid',
-      'Applied email regex validation and mandatory field error banners',
-      'Configured submit event interceptor with formatted payload display',
-      'Styled form components using responsive CSS flexbox layout rules',
-      'Verified form validation logic and pushed Tuesday updates to Git'
+      'Developed responsive user profile and onboarding forms',
+      'Connected search input state to filter displayed records',
+      'Verified form validation handling for edge-case inputs',
+      'Fixed minor alignment glitches in form action buttons',
+      'Staged clean Tuesday feature updates for team review'
     ]
   },
   {
@@ -199,32 +201,32 @@ export const defaultWeeklyDays = [
     isHoliday: 0,
     holidayReason: '',
     topicsCovered: [
-      'Component lifecycle mechanisms and useEffect hook execution phases',
-      'Managing dependency arrays (mount-only vs reactive state dependencies)',
-      'Asynchronous data fetching from REST API endpoints using async/await',
-      'Managing loading indicators, error catch boundaries, and empty state views',
-      'Cleanup functions in useEffect to unmount timers and event listeners'
+      'Role-based access guards and conditional view rendering',
+      'Pagination and server-side query parameter integration',
+      'Toast notification system and confirmation dialog flows',
+      'Data export formatting and clipboard copy utilities',
+      'API error recovery and retry flow improvements'
     ],
     assignedTasks: [
-      'Integrated live REST API endpoint for retrieving dynamic records list',
-      'Added animated loading skeleton loader during asynchronous fetch requests',
-      'Implemented network error catch block with user-friendly retry button',
-      'Built instant search filter to filter retrieved records in real-time',
-      'Documented API response interface and reviewed data flow with mentor'
+      'Implemented permission-based UI controls for user roles',
+      'Integrated pagination parameters with the backend list API',
+      'Added confirmation dialogs before destructive delete actions',
+      'Configured structured data copy and export helpers',
+      'Tested network retry flows and pushed Wednesday commits'
     ],
     completedReact: [
-      'Understood useEffect lifecycle phases for initial mount, update, and unmount',
-      'Mastered dependency array controls to prevent unnecessary re-fetching',
-      'Handled asynchronous API communication using modern async/await syntax',
-      'Structured three-state data fetching pattern: loading, success, and error',
-      'Implemented cleanup functions to safely cancel active subscriptions and timers'
+      'Finalized role-based access rendering across main views',
+      'Completed paginated API fetching and page switch controls',
+      'Integrated clean toast notifications and confirmation modals',
+      'Stabilized clipboard export utilities across modern browsers',
+      'Verified API failure recovery and pushed clean updates'
     ],
     completedTasks: [
-      'Connected React frontend to REST API endpoint for live records retrieval',
-      'Designed animated skeleton placeholder during network loading latency',
-      'Added error boundary and alert banners for server downtime recovery',
-      'Created real-time search input that filters table rows instantaneously',
-      'Documented API schema and pushed Wednesday code updates to team branch'
+      'Built role checks to protect admin-only action buttons',
+      'Connected pagination controls with live backend queries',
+      'Added confirmation prompts to prevent accidental deletions',
+      'Tested rich copy-paste export workflows end to end',
+      'Committed and pushed Wednesday milestone updates'
     ]
   },
   {
@@ -234,32 +236,32 @@ export const defaultWeeklyDays = [
     isHoliday: 0,
     holidayReason: '',
     topicsCovered: [
-      'Performance optimization with useMemo hook for expensive array calculations',
-      'useCallback hook to preserve function references across component renders',
-      'useRef hook for direct DOM access, input focus, and mutable state storage',
-      'React Context API setup (createContext, Provider) to eliminate props drilling',
-      'Architecting custom React hooks to isolate reusable business logic'
+      'Performance optimization and memoized list rendering',
+      'Theme persistence using browser local storage',
+      'Modal accessibility, keyboard shortcuts, and focus management',
+      'File attachment upload validation and preview chips',
+      'UI polish across light and dark workspace themes'
     ],
     assignedTasks: [
-      'Implemented multi-theme switcher (Light/Dark mode) powered by React Context API',
-      'Created custom useLocalStorage hook to persist active user theme preferences',
-      'Applied useMemo to optimize heavy search filtering across 500+ mock records',
-      'Used useRef to auto-focus primary input field on component load',
-      'Staged clean Thursday commits and reviewed architecture with senior lead'
+      'Optimized heavy list filtering to eliminate UI lag',
+      'Configured persistent light and dark theme preferences',
+      'Added keyboard submit shortcuts and modal focus handling',
+      'Implemented attachment upload checks and preview badges',
+      'Verified visual consistency across light and dark modes'
     ],
     completedReact: [
-      'Applied useMemo hook to avoid recalculating filtered datasets on unrelated renders',
-      'Preserved handler function references across renders using useCallback',
-      'Accessed underlying DOM elements and stored mutable instances with useRef',
-      'Established global application state with React Context API and Providers',
-      'Engineered custom reusable hooks for persistent browser localStorage syncing'
+      'Completed rendering optimization on large data lists',
+      'Finalized persistent theme switching across browser reloads',
+      'Enhanced modal accessibility and keyboard navigation',
+      'Stabilized attachment upload handling and file previews',
+      'Verified visual polish across light and dark themes'
     ],
     completedTasks: [
-      'Integrated global ThemeContext supporting seamless Light and Dark mode toggling',
-      'Persisted user preferences across browser sessions with custom storage hook',
-      'Optimized table search performance eliminating redundant component re-renders',
-      'Implemented auto-focus accessibility feature on search inputs using useRef',
-      'Verified performance metrics and synchronized Thursday branch updates'
+      'Improved filtering responsiveness on multi-row tables',
+      'Persisted user theme selection cleanly in localStorage',
+      'Added Enter-key shortcuts and escape handling in modals',
+      'Tested file attachment uploads and removal controls',
+      'Staged clean Thursday performance and UI refinements'
     ]
   },
   {
@@ -269,32 +271,32 @@ export const defaultWeeklyDays = [
     isHoliday: 0,
     holidayReason: '',
     topicsCovered: [
-      'React Router DOM v6 multi-page navigation architecture (BrowserRouter, Routes, Route)',
-      'Configuring dynamic route parameters (:id) and accessing them via useParams hook',
-      'Programmatic navigation using useNavigate hook and active link highlighting with NavLink',
-      'Nested routing patterns and Outlet rendering for shared dashboard shell layouts',
-      'Production Vite build optimization, asset chunking, and deployment verification'
+      'End-to-end sprint regression testing across all modules',
+      'Production bundle optimization and asset verification',
+      'Cross-viewport QA checks on mobile and desktop screens',
+      'Code cleanup and removal of unused helper logic',
+      'Weekly release summary preparation and staging deployment'
     ],
     assignedTasks: [
-      'Constructed complete multi-page web application featuring 4 distinct client routes',
-      'Configured dynamic detail views for user profiles using route parameter IDs',
-      'Built protected route component wrapper verifying user authentication state',
-      'Implemented 404 Not Found fallback view with one-click return home action',
-      'Generated production build with Vite and verified clean bundle outputs for review'
+      'Executed complete functional regression checks across screens',
+      'Verified production build bundle size and zero warnings',
+      'Fixed final responsive spacing tweaks on mobile viewports',
+      'Cleaned up codebase and standardized component structure',
+      'Prepared weekly release build and pushed final updates'
     ],
     completedReact: [
-      'Architected client-side routing hierarchy with React Router DOM v6',
-      'Extracted dynamic route parameters cleanly using useParams hook for detail pages',
-      'Programmed conditional user redirection flows using useNavigate hook',
-      'Organized nested routes with shared layout headers via Outlet component',
-      'Optimized asset bundling and minification during production compilation'
+      'Completed full sprint regression testing across workflows',
+      'Verified clean production build with zero bundle errors',
+      'Finalized responsive layout QA on desktop and mobile',
+      'Completed code cleanup and utility standardization',
+      'Prepared final weekly deliverables for team sign-off'
     ],
     completedTasks: [
-      'Developed 4-page application interface (Dashboard, Reports, Settings, Profile)',
-      'Connected dynamic profile view rendering specific details based on URL parameters',
-      'Implemented route protection guard redirecting unauthenticated users to login',
-      'Designed custom 404 error page with navigation shortcuts back to main screen',
-      'Ran production build, tested cross-browser compatibility, and staged final code'
+      'Tested all primary user journeys from input to export',
+      'Generated and verified clean production Vite bundle',
+      'Resolved remaining responsive layout edge cases',
+      'Removed redundant code and verified linter checks',
+      'Pushed final Friday commits for staging deployment'
     ]
   }
 ];
@@ -753,25 +755,41 @@ function buildNexoraModulesAndTasks(items = [], mode = 'planned', fallbackSeeds 
     const bare = cleanCore(str) || str.trim();
     const cap = bare.charAt(0).toUpperCase() + bare.slice(1);
     const lowerSafe = lowerPreserveAcronym(cap);
+    const wordCount = bare.split(/\s+/).filter(Boolean).length;
+
     if (targetMode === 'completed') {
-      return `Completed ${lowerSafe} implementation`;
+      return wordCount < 5
+        ? `Completed ${lowerSafe} layout and component integration`
+        : `Completed ${lowerSafe} implementation cleanly`;
     }
     if (targetMode === 'nextday') {
-      return `Follow-up enhancements for ${lowerSafe}`;
+      return wordCount < 5
+        ? `Follow-up enhancements and UI polish for ${lowerSafe}`
+        : `Follow-up updates and testing for ${lowerSafe}`;
     }
-    return cap;
+    return wordCount < 5
+      ? `${cap} module structure and UI setup`
+      : cap;
   };
 
   const formatTaskPoint = (str, targetMode) => {
     const bare = cleanCore(str) || str.trim();
     const lowBare = lowerPreserveAcronym(bare);
+    const wordCount = bare.split(/\s+/).filter(Boolean).length;
+
     if (targetMode === 'planned') {
-      return `Design, structure, and implement ${lowBare}`;
+      return wordCount < 5
+        ? `Design and implement interactive ${lowBare} components`
+        : `Design, structure, and implement ${lowBare}`;
     }
     if (targetMode === 'nextday') {
-      return `Extend, test, and refine ${lowBare}`;
+      return wordCount < 5
+        ? `Refine, test, and validate ${lowBare} workflows`
+        : `Extend, test, and refine ${lowBare}`;
     }
-    return `Delivered and verified ${lowBare}`;
+    return wordCount < 5
+      ? `Built, tested, and verified ${lowBare} functionality`
+      : `Delivered and verified ${lowBare}`;
   };
 
   const topics = rawList.length > 0 ? rawList.map(item => formatTopicPoint(item, mode)) : [];

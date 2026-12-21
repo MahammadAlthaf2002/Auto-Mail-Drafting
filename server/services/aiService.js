@@ -79,25 +79,41 @@ class AIService {
       const bare = cleanCore(str) || str.trim();
       const cap = bare.charAt(0).toUpperCase() + bare.slice(1);
       const lowerSafe = lowerPreserveAcronym(cap);
+      const wordCount = bare.split(/\s+/).filter(Boolean).length;
+
       if (targetMode === 'completed') {
-        return `Completed ${lowerSafe} implementation`;
+        return wordCount < 5
+          ? `Completed ${lowerSafe} layout and component integration`
+          : `Completed ${lowerSafe} implementation cleanly`;
       }
       if (targetMode === 'nextday') {
-        return `Follow-up enhancements for ${lowerSafe}`;
+        return wordCount < 5
+          ? `Follow-up enhancements and UI polish for ${lowerSafe}`
+          : `Follow-up updates and testing for ${lowerSafe}`;
       }
-      return cap;
+      return wordCount < 5
+        ? `${cap} module structure and UI setup`
+        : cap;
     };
 
     const formatTaskPoint = (str, targetMode) => {
       const bare = cleanCore(str) || str.trim();
       const lowBare = lowerPreserveAcronym(bare);
+      const wordCount = bare.split(/\s+/).filter(Boolean).length;
+
       if (targetMode === 'planned') {
-        return `Design, structure, and implement ${lowBare}`;
+        return wordCount < 5
+          ? `Design and implement interactive ${lowBare} components`
+          : `Design, structure, and implement ${lowBare}`;
       }
       if (targetMode === 'nextday') {
-        return `Extend, test, and refine ${lowBare}`;
+        return wordCount < 5
+          ? `Refine, test, and validate ${lowBare} workflows`
+          : `Extend, test, and refine ${lowBare}`;
       }
-      return `Delivered and verified ${lowBare}`;
+      return wordCount < 5
+        ? `Built, tested, and verified ${lowBare} functionality`
+        : `Delivered and verified ${lowBare}`;
     };
 
     const topics = rawList.length > 0 ? rawList.map(item => formatTopicPoint(item, mode)) : [];

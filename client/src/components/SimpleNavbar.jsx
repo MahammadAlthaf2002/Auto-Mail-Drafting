@@ -1,5 +1,39 @@
 import React, { useState } from 'react';
-import { Mail, ShieldCheck, ChevronDown, Clock, Key, Sun, Moon } from 'lucide-react';
+import { ShieldCheck, ChevronDown, Clock, Key, Sun, Moon } from 'lucide-react';
+
+function MailCraftLogo() {
+  return (
+    <svg
+      width="36"
+      height="36"
+      viewBox="0 0 36 36"
+      fill="none"
+      xmlns="http://www.w3.org/2000/svg"
+      className="flex-shrink-0 drop-shadow-sm"
+      aria-label="MailCraft Nexora Logo"
+    >
+      <defs>
+        <linearGradient id="mcBrandGrad" x1="0" y1="0" x2="36" y2="36" gradientUnits="userSpaceOnUse">
+          <stop offset="0%" stopColor="#38bdf8" />
+          <stop offset="50%" stopColor="#0078d4" />
+          <stop offset="100%" stopColor="#4f46e5" />
+        </linearGradient>
+      </defs>
+      <rect width="36" height="36" rx="10" fill="url(#mcBrandGrad)" />
+      <rect x="0.75" y="0.75" width="34.5" height="34.5" rx="9.25" stroke="white" strokeOpacity="0.28" strokeWidth="1.5" />
+      <path
+        d="M8.5 13.5L18 19.75L27.5 13.5V23.5C27.5 24.6 26.6 25.5 25.5 25.5H10.5C9.4 25.5 8.5 24.6 8.5 23.5V13.5Z"
+        fill="white"
+        fillOpacity="0.96"
+      />
+      <path
+        d="M9.6 10.75H26.4C27.0 10.75 27.3 11.45 26.8 11.8L18 17.65L9.2 11.8C8.7 11.45 9.0 10.75 9.6 10.75Z"
+        fill="#BAE6FD"
+      />
+      <circle cx="28.5" cy="8.5" r="3.5" fill="#34D399" stroke="#0F172A" strokeOpacity="0.2" strokeWidth="1" />
+    </svg>
+  );
+}
 
 export default function SimpleNavbar({
   currentUser,
@@ -17,15 +51,13 @@ export default function SimpleNavbar({
   return (
     <header className="bg-gradient-to-r from-[#005a9e] via-[#0078d4] to-indigo-700 dark:from-slate-900 dark:via-slate-900 dark:to-indigo-950 text-white shadow-md border-b border-white/10 dark:border-slate-800 sticky top-0 z-40 px-3 sm:px-6 lg:px-8 py-2.5 backdrop-blur-md">
       <div className="max-w-[1400px] mx-auto flex flex-wrap items-center justify-between gap-2">
-        {/* Microsoft Outlook Brand & Active Project */}
-        <div className="flex items-center space-x-2.5 min-w-0">
-          <div className="w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-white/15 backdrop-blur-sm border border-white/20 flex items-center justify-center text-white shadow-inner flex-shrink-0">
-            <Mail className="w-4 h-4 sm:w-5 sm:h-5" />
-          </div>
+        {/* Custom Brand Logo & Title */}
+        <div className="flex items-center space-x-3 min-w-0">
+          <MailCraftLogo />
           <div className="min-w-0">
             <div className="flex items-center space-x-2">
-              <span className="font-bold text-sm sm:text-base tracking-tight truncate">
-                MailCraft <span className="font-light text-blue-100">AI</span>
+              <span className="font-extrabold text-sm sm:text-base tracking-tight truncate">
+                MailCraft <span className="font-medium text-sky-200">AI</span>
               </span>
               <span className="inline-flex items-center text-[10px] uppercase font-bold px-2 py-0.5 rounded-full bg-emerald-400/20 border border-emerald-300/40 text-emerald-100 tracking-wider flex-shrink-0">
                 <span className="w-1.5 h-1.5 rounded-full bg-emerald-300 mr-1 animate-pulse" />
@@ -33,7 +65,7 @@ export default function SimpleNavbar({
               </span>
             </div>
             <p className="text-[11px] text-blue-100/90 hidden md:block">
-              Voice-to-EOD Table Assistant &amp; Outlook Dispatch
+              Nexora Voice EOD &amp; Outlook Dispatch
             </p>
           </div>
         </div>
@@ -45,7 +77,7 @@ export default function SimpleNavbar({
               type="button"
               onClick={onToggleTheme}
               className="p-2 rounded-lg bg-white/10 hover:bg-white/20 border border-white/15 text-white transition-colors"
-              title={isDark ? 'Switch to Crisp Light Mode' : 'Switch to Executive Dark Mode'}
+              title={isDark ? 'Switch to Light Mode' : 'Switch to Dark Mode'}
             >
               {isDark ? <Sun className="w-4 h-4 text-amber-300" /> : <Moon className="w-4 h-4 text-blue-100" />}
             </button>
@@ -79,7 +111,7 @@ export default function SimpleNavbar({
             ) : (
               <>
                 <Key className="w-3.5 h-3.5 text-[#0078d4]" />
-                <span>Log In Real Outlook</span>
+                <span>Log In Outlook</span>
               </>
             )}
           </button>

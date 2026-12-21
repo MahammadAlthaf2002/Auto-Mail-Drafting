@@ -16,15 +16,18 @@ export default function VoiceChatBox({
   onClearChat,
   isGenerating = false
 }) {
-  const [inputText, setInputText] = useState('');
+  const [finalText, setFinalText] = useState('');
+  const [interimText, setInterimText] = useState('');
   const [isRecording, setIsRecording] = useState(false);
+  const [isHearingSpeech, setIsHearingSpeech] = useState(false);
+  const [speechLang, setSpeechLang] = useState('en-US');
   const [micError, setMicError] = useState(null);
 
   const recognitionRef = useRef(null);
   const restartTimeoutRef = useRef(null);
   const messagesEndRef = useRef(null);
-  const baseTextRef = useRef('');
-  const sessionTranscriptRef = useRef('');
+  const finalizedTextRef = useRef('');
+  const interimTextRef = useRef('');
   const manualStopRef = useRef(false);
   const usedMicRef = useRef(false);
 
@@ -50,7 +53,7 @@ export default function VoiceChatBox({
     };
   }, []);
 
-  const launchRecognitionSession = (lang = 'en-IN') => {
+  const launchRecognitionSession = (langToUse) => {
     if (manualStopRef.current || !SpeechRecognitionAPI) return;
 
     try {
@@ -58,103 +61,124 @@ export default function VoiceChatBox({
       recognition.continuous = true;
       recognition.interimResults = true;
       recognition.maxAlternatives = 1;
-      recognition.lang = lang;
+      recognition.lang = langToUse;
 
       recognition.onstart = () => {
         setIsRecording(true);
         setMicError(null);
       };
 
+      recognition.onspeechstart = () => {
+        setIsHearingSpeech(true);
+      };
+
+      recognition.onspeechend = () => {
+        setIsHearingSpeech(false);
+      };
+
       recognition.onresult = (event) => {
-        let finalized = '';
-        let interim = '';
-        for (let i = 0; i < event.results.length; i++) {
+        let addedFinal = '';
+        let currentInterim = '';
+
+        for (let i = event.resultIndex; i < event.results.length; i++) {
           const piece = event.results[i][0]?.transcript || '';
           if (event.results[i].isFinal) {
-            finalized += piece + ' ';
+            addedFinal += piece + ' ';
           } else {
-            interim += piece + ' ';
+            currentInterim += piece;
           }
         }
-        const sessionPart = (finalized + interim).replace(/\s+/g, ' ').trim();
-        sessionTranscriptRef.current = sessionPart;
-        const combined = [baseTextRef.current, sessionPart].filter(Boolean).join(' ');
-        setInputText(combined);
+
+        if (addedFinal.trim()) {
+          finalizedTextRef.current = (finalizedTextRef.current + ' ' + addedFinal)
+            .replace(/\s+/g, ' ')
+            .trim();
+          setFinalText(finalizedTextRef.current);
+        }
+
+        const cleanInterim = currentInterim.replace(/\s+/g, ' ').trim();
+        interimTextRef.current = cleanInterim;
+        setInterimText(cleanInterim);
       };
 
       recognition.onerror = (event) => {
         if (event.error === 'not-allowed' || event.error === 'service-not-allowed') {
           manualStopRef.current = true;
           setIsRecording(false);
-          setMicError('Microphone permission blocked. Click the lock icon in your browser address bar to allow Microphone.');
+          setIsHearingSpeech(false);
+          setMicError('Microphone permission blocked. Allow mic access in your browser address bar.');
         } else if (event.error === 'audio-capture') {
           manualStopRef.current = true;
           setIsRecording(false);
-          setMicError('No microphone found. Check your Windows mic input settings.');
-        } else if (event.error === 'language-not-supported' && lang !== 'en-US') {
+          setIsHearingSpeech(false);
+          setMicError('No active microphone detected. Check your Windows audio input device.');
+        } else if (event.error === 'language-not-supported' && langToUse !== 'en-US') {
           try {
             recognition.stop();
           } catch (e) {}
-          restartTimeoutRef.current = setTimeout(() => launchRecognitionSession('en-US'), 100);
+          restartTimeoutRef.current = setTimeout(() => launchRecognitionSession('en-US'), 60);
         } else if (event.error === 'network') {
           manualStopRef.current = true;
           setIsRecording(false);
-          setMicError('Speech service unavailable in this browser (network error). Use Chrome or Edge, or type below.');
+          setIsHearingSpeech(false);
+          setMicError('Speech recognition network error. Ensure internet connection in Chrome/Edge.');
         }
       };
 
       recognition.onend = () => {
-        // Commit anything heard in this session before deciding whether to restart
-        if (sessionTranscriptRef.current) {
-          baseTextRef.current = [baseTextRef.current, sessionTranscriptRef.current].filter(Boolean).join(' ');
-          sessionTranscriptRef.current = '';
-          setInputText(baseTextRef.current);
+        setIsHearingSpeech(false);
+
+        // Preserve any spoken interim words before restarting
+        if (interimTextRef.current) {
+          finalizedTextRef.current = (finalizedTextRef.current + ' ' + interimTextRef.current)
+            .replace(/\s+/g, ' ')
+            .trim();
+          interimTextRef.current = '';
+          setFinalText(finalizedTextRef.current);
+          setInterimText('');
         }
 
         if (!manualStopRef.current) {
           restartTimeoutRef.current = setTimeout(() => {
             if (!manualStopRef.current) {
-              launchRecognitionSession(lang);
+              launchRecognitionSession(langToUse);
             }
-          }, 150);
+          }, 60);
         } else {
           setIsRecording(false);
         }
       };
 
       recognitionRef.current = recognition;
+      // Call start() synchronously to preserve direct user-gesture activation
       recognition.start();
     } catch (err) {
       manualStopRef.current = true;
       setIsRecording(false);
-      setMicError('Unable to start microphone speech recognition. Please type your update below.');
+      setIsHearingSpeech(false);
+      setMicError('Unable to start speech recognition in this browser. Please type below.');
     }
   };
 
-  const startVoiceRecording = async () => {
+  const startVoiceRecording = () => {
     setMicError(null);
     if (!SpeechRecognitionAPI) {
-      setMicError('Live mic dictation requires Google Chrome or Microsoft Edge. You can type your update below.');
+      setMicError('Live voice typing works in Google Chrome or Microsoft Edge.');
       return;
     }
 
-    // Request mic permission explicitly first so Windows/Chrome prompts cleanly
-    if (navigator.mediaDevices && navigator.mediaDevices.getUserMedia) {
-      try {
-        const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-        stream.getTracks().forEach((track) => track.stop());
-      } catch (err) {
-        setMicError('Microphone permission denied. Please allow mic access in browser settings.');
-        return;
-      }
+    if (restartTimeoutRef.current) {
+      clearTimeout(restartTimeoutRef.current);
+      restartTimeoutRef.current = null;
     }
 
     manualStopRef.current = false;
     usedMicRef.current = true;
-    baseTextRef.current = inputText.trim();
-    sessionTranscriptRef.current = '';
+    finalizedTextRef.current = finalText.trim();
+    interimTextRef.current = '';
+    setInterimText('');
     setIsRecording(true);
-    launchRecognitionSession('en-IN');
+    launchRecognitionSession(speechLang);
   };
 
   const stopVoiceRecording = () => {
@@ -164,7 +188,12 @@ export default function VoiceChatBox({
       restartTimeoutRef.current = null;
     }
 
-    const latest = [baseTextRef.current, sessionTranscriptRef.current].filter(Boolean).join(' ').trim();
+    const merged = [finalizedTextRef.current, interimTextRef.current]
+      .filter(Boolean)
+      .join(' ')
+      .replace(/\s+/g, ' ')
+      .trim();
+
     if (recognitionRef.current) {
       try {
         recognitionRef.current.onend = null;
@@ -173,36 +202,53 @@ export default function VoiceChatBox({
       recognitionRef.current = null;
     }
 
-    baseTextRef.current = latest;
-    sessionTranscriptRef.current = '';
+    finalizedTextRef.current = merged;
+    interimTextRef.current = '';
+    setFinalText(merged);
+    setInterimText('');
     setIsRecording(false);
-    if (latest) {
-      setInputText(latest);
-    }
-    return latest;
+    setIsHearingSpeech(false);
+    return merged;
   };
+
+  const toggleLanguage = () => {
+    const nextLang = speechLang === 'en-US' ? 'en-IN' : 'en-US';
+    setSpeechLang(nextLang);
+    if (isRecording) {
+      stopVoiceRecording();
+      setTimeout(() => {
+        manualStopRef.current = false;
+        usedMicRef.current = true;
+        setIsRecording(true);
+        launchRecognitionSession(nextLang);
+      }, 100);
+    }
+  };
+
+  const fullTextValue = [finalText, interimText].filter(Boolean).join(' ');
 
   const handleSubmit = (e) => {
     if (e) e.preventDefault();
-    let finalPrompt = inputText.trim();
+    let promptToSend = fullTextValue.trim();
     const wasVoice = usedMicRef.current;
 
     if (isRecording) {
-      finalPrompt = stopVoiceRecording() || finalPrompt;
+      promptToSend = stopVoiceRecording() || promptToSend;
     }
 
-    if (!finalPrompt || isGenerating) return;
+    if (!promptToSend || isGenerating) return;
 
     usedMicRef.current = false;
-    baseTextRef.current = '';
-    sessionTranscriptRef.current = '';
-    setInputText('');
-    onAnalyzeInput(finalPrompt, { source: wasVoice ? 'voice' : 'text' });
+    finalizedTextRef.current = '';
+    interimTextRef.current = '';
+    setFinalText('');
+    setInterimText('');
+    onAnalyzeInput(promptToSend, { source: wasVoice ? 'voice' : 'text' });
   };
 
   return (
     <div className="flex flex-col bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm overflow-hidden">
-      {/* Simple Clean Header */}
+      {/* Clean Header */}
       <div className="px-4 py-3 bg-slate-50/80 dark:bg-slate-950/60 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between gap-2">
         <div className="flex items-center space-x-2 min-w-0">
           <div className="w-7 h-7 rounded-lg bg-[#0078d4] text-white flex items-center justify-center flex-shrink-0">
@@ -211,21 +257,32 @@ export default function VoiceChatBox({
           <h2 className="text-sm font-bold text-slate-900 dark:text-white truncate">Nexora Prompt Box</h2>
           {isRecording && (
             <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold bg-rose-50 dark:bg-rose-950 text-rose-600 dark:text-rose-300 border border-rose-200 dark:border-rose-800 animate-pulse flex-shrink-0">
-              Listening...
+              {isHearingSpeech ? 'Hearing speech...' : 'Listening...'}
             </span>
           )}
         </div>
 
-        {chatMessages.length > 0 && (
+        <div className="flex items-center space-x-1.5 flex-shrink-0">
           <button
             type="button"
-            onClick={onClearChat}
-            className="p-1.5 text-slate-400 hover:text-rose-600 rounded-lg transition-colors flex-shrink-0"
-            title="Clear chat"
+            onClick={toggleLanguage}
+            className="px-2 py-1 rounded-md bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-[10px] font-bold text-slate-600 dark:text-slate-300 hover:border-[#0078d4]"
+            title="Switch Mic Recognition Language (US / IN)"
           >
-            <Trash2 className="w-4 h-4" />
+            {speechLang === 'en-US' ? 'EN-US' : 'EN-IN'}
           </button>
-        )}
+
+          {chatMessages.length > 0 && (
+            <button
+              type="button"
+              onClick={onClearChat}
+              className="p-1.5 text-slate-400 hover:text-rose-600 rounded-lg transition-colors"
+              title="Clear chat"
+            >
+              <Trash2 className="w-4 h-4" />
+            </button>
+          )}
+        </div>
       </div>
 
       {/* Compact Message Feed */}
@@ -233,7 +290,7 @@ export default function VoiceChatBox({
         {chatMessages.length === 0 ? (
           <div className="h-full flex items-center justify-center text-center py-6 px-2">
             <p className="text-xs text-slate-500 dark:text-slate-400 max-w-xs leading-relaxed">
-              Click the <strong className="text-[#0078d4] dark:text-sky-400">Mic icon</strong> below to speak what you worked on today (planned, completed, pending, next day), then click <strong className="text-slate-700 dark:text-slate-200">Submit</strong> to update your EOD table.
+              Click the <strong className="text-[#0078d4] dark:text-sky-400">Mic icon</strong> to speak your planned, completed, pending, and next-day tasks, then click <strong className="text-slate-700 dark:text-slate-200">Submit</strong>.
             </p>
           </div>
         ) : (
@@ -298,12 +355,12 @@ export default function VoiceChatBox({
       {/* Clean Prompt Input with Small Mic Beside Submit */}
       <form onSubmit={handleSubmit} className="p-3 bg-white dark:bg-slate-900 border-t border-slate-200 dark:border-slate-800 space-y-2.5">
         <textarea
-          value={inputText}
+          value={fullTextValue}
           onChange={(e) => {
-            setInputText(e.target.value);
-            if (!isRecording) {
-              baseTextRef.current = e.target.value;
-            }
+            finalizedTextRef.current = e.target.value;
+            interimTextRef.current = '';
+            setFinalText(e.target.value);
+            setInterimText('');
           }}
           onKeyDown={(e) => {
             if (e.key === 'Enter' && !e.shiftKey) {
@@ -312,13 +369,17 @@ export default function VoiceChatBox({
             }
           }}
           rows={4}
-          placeholder="Keep today's planned tasks, completed, pending, and next day updates..."
+          placeholder="Speak via mic or type today's planned tasks, completed, pending, and next day updates..."
           className="w-full bg-slate-50 dark:bg-slate-950 focus:bg-white dark:focus:bg-slate-950 border border-slate-300 dark:border-slate-700 focus:border-[#0078d4] dark:focus:border-sky-500 focus:ring-2 focus:ring-[#0078d4]/15 rounded-xl p-3 text-xs sm:text-sm text-slate-900 dark:text-slate-100 placeholder-slate-400 dark:placeholder-slate-500 focus:outline-none resize-none leading-relaxed"
         />
 
         <div className="flex items-center justify-between gap-2 flex-wrap">
           <span className="text-[11px] text-slate-400 dark:text-slate-500">
-            {isRecording ? 'Speak clearly — words type live above' : 'Press Enter to submit'}
+            {isRecording
+              ? isHearingSpeech
+                ? 'Capturing your words live...'
+                : 'Mic active — speak clearly'
+              : 'Press Enter to submit'}
           </span>
 
           <div className="flex items-center space-x-2 ml-auto">
@@ -337,7 +398,7 @@ export default function VoiceChatBox({
 
             <button
               type="submit"
-              disabled={!inputText.trim() || isGenerating}
+              disabled={!fullTextValue.trim() || isGenerating}
               className="px-4 py-2 rounded-xl bg-[#0078d4] hover:bg-[#106ebe] text-white text-xs font-bold flex items-center space-x-1.5 shadow-sm disabled:opacity-40 disabled:cursor-not-allowed transition-all"
             >
               <Send className="w-3.5 h-3.5" />
